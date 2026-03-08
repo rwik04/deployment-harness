@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  namespace: qdrant
+  name: qdrant
+  labels:
+    app: qdrant
+spec:
+  serviceName: "qdrant-service"
+  replicas: 1
+  selector:
+    matchLabels:
+      app: qdrant
+  template:
+    metadata:
+      labels:
+        app: qdrant
+    spec:
+      containers:
+      - name: qdrant
+        image: qdrant/qdrant:latest
+        ports:
+        - containerPort: 6333
+          name: http
+        - containerPort: 6334
+          name: grpc
+        env:
+        - name: QDRANT__SERVICE__HTTP_PORT
+          value: "6333"
+        - name: QDRANT__SERVICE__GRPC_PORT
+          value: "6334"
+        - name: QDRANT__SERVICE__API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: qdrant-secrets
+              key: QDRANT_API_KEY
+        - name: QDRANT__STORAGE__OPTIMIZER__VACUUM_THRESHOLD
+          value: "0.9"
+        - name: QDRANT__STORAGE__OPTIMIZER__DELETED_THRESHOLD
+          value: "0.2"
+        - name: QDRANT__STORAGE__OPTIMIZER__INDEXING_THRESHOLD
+          value: "20000"
+        - name: QDRANT__STORAGE__PERFORMANCE__MAX_SEARCH_THREADS
+          value: "0"
+        - name: QDRANT__STORAGE__PERFORMANCE__MAX_OPTIMIZATION_THREADS
+          value: "0"
+        resources:
+          limits:
+            cpu: "1500m"
+            memory: 2Gi
+          requests:
+            cpu: "500m"
+            memory: 1Gi
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 6333
+            httpHeaders:
+            - name: api-key
+              value: "$(QDRANT__SERVICE__API_KEY)"
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 3
+        volumeMounts:
+        - name: qdrant-storage
+          mountPath: /qdrant/storage
+        - name: qdrant-config
+          mountPath: /qdrant/config
+      volumes:
+      - name: qdrant-config
+        configMap:
+          name: qdrant-config
+  volumeClaimTemplates:
+  - metadata:
+      name: qdrant-storage
+    spec:
+      accessModes: [ "ReadWriteOnce" ]
+      storageClassName: "standard"
+      resources:
+        requests:
+          storage: 10Gi        
