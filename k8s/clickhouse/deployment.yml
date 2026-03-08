@@ -1,0 +1,29 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tabix
+  namespace: clickhouse
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tabix
+  template:
+    metadata:
+      labels:
+        app: tabix
+    spec:
+      containers:
+      - name: tabix
+        image: spoonest/clickhouse-tabix-web-client:latest
+        env:
+        - name: CH_HOST
+          value: "clickhouse-service"
+        - name: CH_PORT
+          value: "8123"
+        - name: CH_USER
+          value: "finaiance"
+        - name: CH_PASSWORD
+          value: "finai@123"
+        ports:
+        - containerPort: 80

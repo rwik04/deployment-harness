@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: clickhouse
+  namespace: clickhouse
+spec:
+  serviceName: "clickhouse-service"
+  replicas: 1
+  selector:
+    matchLabels:
+      app: clickhouse
+  template:
+    metadata:
+      labels:
+        app: clickhouse
+    spec:
+      initContainers:
+      - name: set-ulimit
+        image: busybox
+        command: ["sh", "-c", "ulimit -n 262144"]
+        securityContext:
+          privileged: true
+      containers:
+      - name: clickhouse
+        image: clickhouse/clickhouse-server:22.2.3
+        ports:
+        - containerPort: 8123
+          name: http
+        - containerPort: 9000
+          name: native
+        env:
+        - name: CLICKHOUSE_USER
+          value: "finaiance"
+        - name: CLICKHOUSE_PASSWORD
+          value: "finai@123"
+        resources:
+          limits:
+            cpu: "1500m"
+            memory: 2Gi
+          requests:
+            cpu: "500m"
+            memory: 1Gi
+        volumeMounts:
+        - name: clickhouse-data
+          mountPath: /var/lib/clickhouse
+        - name: clickhouse-logs
+          mountPath: /var/log/clickhouse-server
+        livenessProbe:
+          exec:
+            command: ["clickhouse-client", "--user", "finaiance", "--password", "finai@123", "--query", "SELECT 1"]
+          initialDelaySeconds: 30
+          periodSeconds: 10
+
+  volumeClaimTemplates:
+  - metadata:
+      name: clickhouse-data
+      namespace: clickhouse
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      resources:
+        requests:
+          storage: 10Gi
+  - metadata:
+      name: clickhouse-logs
+      namespace: clickhouse
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      resources:
+        requests:
+          storage: 5Gi
