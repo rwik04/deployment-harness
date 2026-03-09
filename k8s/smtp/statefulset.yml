@@ -1,0 +1,109 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: smtp-server
+  namespace: smtp
+spec:
+  serviceName: "smtp-server"
+  replicas: 1
+  selector:
+    matchLabels:
+      app: smtp-server
+  template:
+    metadata:
+      labels:
+        app: smtp-server
+    spec:
+      containers:
+      - name: postfix
+        image: boky/postfix:latest
+        command: ["/bin/sh", "/fix-sasl-permissions.sh"]
+        args: ["/bin/sh", "-c", "/scripts/run.sh"]
+        env:
+        - name: ALLOWED_SENDER_DOMAINS
+          value: "finaiance.com"
+        - name: HOSTNAME
+          value: "mail.finaiance.com"
+        - name: DKIM_AUTOGENERATE
+          value: "yes"
+        - name: DKIM_SELECTOR
+          value: "mail"
+        - name: POSTFIX_mydestination
+          value: "localhost.localdomain,localhost"
+        - name: SMTP_USER
+          value: "finaiance:finai@123"
+        - name: RELAYHOST
+          value: "[smtp-relay.gmail.com]:587"
+        - name: POSTFIX_inet_protocols
+          value: "ipv4"
+        - name: POSTFIX_smtp_tls_security_level
+          value: "encrypt"
+        - name: POSTFIX_smtp_use_tls
+          value: "yes"
+        - name: POSTFIX_smtp_tls_wrappermode
+          value: "no"
+        - name: DEFAULT_SENDER
+          value: "notifications@finaiance.com"
+        - name: POSTFIX_smtpd_tls_cert_file
+          value: "/etc/letsencrypt/live/npm-9/fullchain.pem"
+        - name: POSTFIX_smtpd_tls_key_file
+          value: "/etc/letsencrypt/live/npm-9/privkey.pem"
+        - name: POSTFIX_smtpd_sasl_auth_enable
+          value: "yes"
+        - name: POSTFIX_smtpd_tls_auth_only
+          value: "yes"
+        - name: POSTFIX_smtpd_relay_restrictions
+          value: "permit_sasl_authenticated,permit_mynetworks,reject_unauth_destination"
+        - name: POSTFIX_smtpd_client_restrictions
+          value: "permit_sasl_authenticated,permit_mynetworks,reject"
+        - name: POSTFIX_mua_client_restrictions
+          value: "permit_sasl_authenticated,permit_mynetworks,reject"
+        - name: DISABLE_VRFY_COMMAND
+          value: "yes"
+        ports:
+        - containerPort: 25
+        - containerPort: 587
+        - containerPort: 465
+        livenessProbe:
+          exec:
+            command: ["postfix", "status"]
+          initialDelaySeconds: 40
+          periodSeconds: 30
+        volumeMounts:
+        - name: postfix-data
+          mountPath: /var/spool/postfix
+        - name: postfix-logs
+          mountPath: /var/log/postfix
+        - name: letsencrypt
+          mountPath: /etc/letsencrypt
+          readOnly: true
+        - name: script-volume
+          mountPath: /fix-sasl-permissions.sh
+          subPath: fix-sasl-permissions.sh
+      volumes:
+      - name: letsencrypt
+        hostPath:
+          path: /home/ubuntu/supabase/docker/nginx-letsencrypt
+          type: Directory
+      - name: script-volume
+        configMap:
+          name: smtp-scripts
+          defaultMode: 0755
+      - name: postfix-logs
+        emptyDir: {}
+  volumeClaimTemplates:
+  - metadata:
+      name: postfix-data
+    spec:
+      accessModes: [ "ReadWriteOnce" ]
+      resources:
+        requests:
+          storage: 2Gi
+  - metadata:
+      name: letsencrypt
+      namespace: smtp
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      resources:
+        requests:
+          storage: 5Gi
