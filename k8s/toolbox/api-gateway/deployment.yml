@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: toolbox
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      initContainers:
+      - name: wait-for-toolbox
+        image: busybox:1.36
+        command: ['sh', '-c', 'until nc -z toolbox.toolbox.svc.cluster.local 5000; do echo "waiting for toolbox..."; sleep 5; done']
+      containers:
+      - name: api-gateway
+        image: localhost/toolbox-api_gateway:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8000
+        env:
+        - name: TOOLBOX_BACKEND_URL
+          value: "http://toolbox:5000"
+        - name: TOOLS_CONFIG_PATH
+          value: "/config/tools.yaml"
+        - name: INTERNAL_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: toolbox-secrets
+              key: INTERNAL_API_KEY
+        - name: RATE_LIMIT_PER_MINUTE
+          value: "100"
+        - name: CORS_ORIGINS
+          value: "*"
+        - name: ENABLE_DOCS
+          value: "false"
+        startupProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          failureThreshold: 10
+          periodSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 3
+        volumeMounts:
+        - name: config-volume
+          mountPath: /config/tools.yaml
+          subPath: tools.yaml
+          readOnly: true
+      volumes:
+      - name: config-volume
+        configMap:
+          name: toolbox-config

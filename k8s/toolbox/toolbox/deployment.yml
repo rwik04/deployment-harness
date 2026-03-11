@@ -1,0 +1,90 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: toolbox
+  namespace: toolbox
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: toolbox
+  template:
+    metadata:
+      labels:
+        app: toolbox
+    spec:
+      initContainers:
+      - name: wait-for-finaiance-db
+        image: busybox:1.36
+        command: ['sh', '-c', 'until nc -z db1.toolbox.svc.cluster.local 5432; do echo "waiting for finaiance-db..."; sleep 5; done']
+      - name: wait-for-metadata-db
+        image: busybox:1.36
+        command: ['sh', '-c', 'until nc -z metadata-db.toolbox.svc.cluster.local 5434; do echo "waiting for metadata-db..."; sleep 5; done']
+      containers:
+      - name: toolbox
+        image: us-central1-docker.pkg.dev/database-toolbox/toolbox/toolbox:0.22.0 
+        args: ["toolbox", "--tools-file", "/config/tools.yaml", "--address", "0.0.0.0", "--ui"]
+        ports:
+        - containerPort: 5000
+        envFrom:
+        - secretRef:
+            name: toolbox-secrets
+        env:
+        - name: TZ
+          value: "UTC"
+        - name: DB_KIND
+          valueFrom:
+            secretKeyRef:
+              name: toolbox-secrets
+              key: DB_KIND
+        - name: DB_NAME
+          valueFrom:
+            secretKeyRef:
+              name: toolbox-secrets
+              key: DB_NAME
+        - name: DB_HOST
+          valueFrom:
+            secretKeyRef:
+              name: toolbox-secrets
+              key: DB_HOST
+        - name: DB_PORT
+          valueFrom:
+            secretKeyRef:
+              name: toolbox-secrets
+              key: DB_PORT
+        - name: DB_USER
+          valueFrom:
+            secretKeyRef:
+              name: toolbox-secrets
+              key: DB_USER
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: toolbox-secrets
+              key: DB_PASSWORD
+        volumeMounts:
+        - name: config-volume
+          mountPath: /config/tools.yaml
+          subPath: tools.yaml
+          readOnly: true
+        - name: toolbox-data
+          mountPath: /data
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 5000
+          initialDelaySeconds: 15
+          periodSeconds: 30
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 5000
+          initialDelaySeconds: 10
+          periodSeconds: 10
+      volumes:
+      - name: config-volume
+        configMap:
+          name: toolbox-config
+      - name: toolbox-data
+        persistentVolumeClaim:
+          claimName: toolbox-data

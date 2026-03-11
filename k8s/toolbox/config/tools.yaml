@@ -1,0 +1,90 @@
+sources:
+  finai_db_1:
+    kind: ${DB_KIND}
+    host: ${DB_HOST}
+    port: ${DB_PORT}
+    database: ${DB_NAME}
+    user: ${DB_USER}
+    password: ${DB_PASSWORD}
+
+  metadata_db:
+    kind: postgres
+    host: metadata-db
+    port: 5434
+    database: metadata_db
+    user: metadata_user
+    password: metadata_pass_123
+
+tools:
+  execute_sql_1:
+    kind: postgres-execute-sql
+    source: finai_db_1
+    description: Execute a SQL query on database finai_db_1
+
+  get_all_table_names_1:
+    kind: postgres-sql
+    source: finai_db_1
+    statement: |
+      SELECT array_agg(table_name) as table_names
+      FROM information_schema.tables
+      WHERE table_type = 'BASE TABLE'
+        AND table_schema = 'public'
+        AND table_name NOT LIKE 'pg\_%'
+        AND table_name NOT LIKE 'sql\_%'
+    description: Get names of all tables in database finai_db_1
+
+  get_table_schema_1:
+    kind: postgres-sql
+    source: finai_db_1
+    statement: |
+      SELECT
+        table_name,
+        column_name,
+        data_type,
+        column_default,
+        is_nullable
+      FROM information_schema.columns
+      WHERE table_name = ANY(string_to_array($1, ','))
+        AND table_schema = 'public'
+      ORDER BY table_name, ordinal_position
+    description: Get schema information for specified tables from database finai_db_1
+    parameters:
+      - name: table_names
+        type: string
+        description: Comma-separated list of table names
+
+  execute_sql_metadata:
+    kind: postgres-execute-sql
+    source: metadata_db
+    description: Execute SQL on the metadata database
+
+  get_metadata:
+    kind: postgres-sql
+    source: metadata_db
+    statement: |
+      SELECT
+        source_database,
+        table_name,
+        description,
+        schema_info,
+        sample_data,
+        status,
+        updated_at
+      FROM table_metadata
+      WHERE source_database = ANY(string_to_array($1, ','))
+      ORDER BY source_database, table_name
+    description: Get stored metadata rows for one or more source databases (comma-separated)
+    parameters:
+      - name: source_dbs
+        type: string
+        description: Comma-separated list of source database names
+
+toolsets:
+  finai_db_1_toolset:
+    - execute_sql_1
+    - get_all_table_names_1
+    - get_table_schema_1
+
+  metadata_toolset:
+    - execute_sql_metadata
+    - get_metadata

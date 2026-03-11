@@ -1,0 +1,39 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: finaiance-data-loader
+  namespace: toolbox
+spec:
+  template:
+    spec:
+      initContainers:
+      - name: wait-for-finaiance-db
+        image: busybox:1.36
+        command: ['sh', '-c', 'until nc -z db1.toolbox.svc.cluster.local 5432; do echo "waiting for finaiance-db..."; sleep 5; done']
+      containers:
+      - name: data-loader
+        image: localhost/toolbox-data_loader:latest
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: POSTGRES_USER
+          valueFrom:
+            secretKeyRef:
+              name: toolbox-secrets
+              key: POSTGRES_USER
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: toolbox-secrets
+              key: POSTGRES_PASSWORD
+        - name: POSTGRES_DB_NAME
+          value: "postgres"
+        - name: DB_HOST
+          value: "db1"
+        - name: DB_PORT
+          value: "5432"
+        - name: CSV_DIR
+          value: "/app/db_csvs"
+
+      restartPolicy: OnFailure
+
+  ttlSecondsAfterFinished: 86400
