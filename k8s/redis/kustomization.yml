@@ -8,6 +8,7 @@ configMapGenerator:
     - config/redis.conf
 
 resources:
+  - namespace.yml
   - statefulset.yml
-  - services.yml
   - deployment.yml
+  - services.yml
