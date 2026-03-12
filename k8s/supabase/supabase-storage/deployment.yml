@@ -30,7 +30,7 @@ spec:
           - sh
           - -c
           - |
-            until nc -z minio 9000; do
+            until nc -z minio.minio.svc.cluster.local 9000; do
               echo "Waiting for minio..."
               sleep 2
             done
@@ -86,7 +86,7 @@ spec:
         - name: GLOBAL_S3_BUCKET
           value: "stub"
         - name: GLOBAL_S3_ENDPOINT
-          value: "http://minio:9000"
+          value: "http://minio.minio.svc.cluster.local:9000"
         - name: GLOBAL_S3_PROTOCOL
           value: "http"
         - name: GLOBAL_S3_FORCE_PATH_STYLE
