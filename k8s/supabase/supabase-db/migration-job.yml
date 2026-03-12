@@ -1,0 +1,107 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: supabase-db-migration
+  namespace: supabase
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: Never
+      initContainers:
+      - name: wait-for-db
+        image: busybox:1.36
+        command:
+          - sh
+          - -c
+          - |
+            until nc -z supabase-db 5432; do
+              echo "Waiting for supabase-db..."
+              sleep 2
+            done
+      containers:
+      - name: migrate
+        image: supabase/postgres:15.8.1.060
+        env:
+        - name: PGHOST
+          value: "supabase-db"
+        - name: PGPORT
+          value: "5432"
+        - name: PGUSER
+          value: "supabase_admin"
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POSTGRES_PASSWORD
+        - name: PGDATABASE
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POSTGRES_DB
+        - name: POSTGRES_USER
+          value: "supabase_admin"
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POSTGRES_PASSWORD
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: JWT_SECRET
+        - name: JWT_EXP
+          value: "3600"
+        command:
+        - sh
+        - -c
+        - |
+          FAIL=0
+
+          run_sql() {
+            echo "========================================"
+            echo "Running: $1"
+            echo "========================================"
+            if psql -v ON_ERROR_STOP=0 -f "$1"; then
+              echo "--- OK: $1"
+            else
+              echo "--- WARN: $1 exited with errors (may be expected if objects already exist)"
+              FAIL=1
+            fi
+            echo ""
+          }
+
+          echo "========== INIT SCRIPTS =========="
+          run_sql /scripts/init/_supabase.sql
+          run_sql /scripts/app/extensions.sql
+          run_sql /scripts/init/roles.sql
+          run_sql /scripts/init/webhooks.sql
+          run_sql /scripts/init/jwt.sql
+
+          echo "========== MIGRATIONS =========="
+          run_sql /scripts/init/realtime.sql
+          run_sql /scripts/init/logs.sql
+          run_sql /scripts/init/pooler.sql
+
+          echo "=========================================="
+          if [ "$FAIL" -eq 0 ]; then
+            echo "All migrations completed successfully."
+          else
+            echo "Some migrations had warnings (see logs above)."
+            echo "This is normal if objects already exist."
+          fi
+          echo "=========================================="
+        volumeMounts:
+        - name: init-scripts
+          mountPath: /scripts/init
+        - name: app-schemas
+          mountPath: /scripts/app
+      volumes:
+      - name: init-scripts
+        configMap:
+          name: postgres-init-scripts
+      - name: app-schemas
+        configMap:
+          name: postgres-app-schemas

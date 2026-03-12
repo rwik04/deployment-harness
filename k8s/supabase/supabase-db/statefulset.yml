@@ -1,0 +1,334 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: supabase-db
+  namespace: supabase
+spec:
+  serviceName: "supabase-db"
+  replicas: 1
+  selector:
+    matchLabels:
+      app: supabase-db
+  template:
+    metadata:
+      labels:
+        app: supabase-db
+    spec:
+      initContainers:
+      - name: wait-for-vector
+        image: busybox:1.36
+        command: ['sh', '-c', 'until nc -z vector.supabase.svc.cluster.local 9001; do echo "waiting for supabase-vector..."; sleep 5; done']
+      containers:
+      - name: postgres
+        image: supabase/postgres:15.8.1.060
+        args:
+          - "postgres"
+          - "-c"
+          - "config_file=/etc/postgresql/postgresql.conf"
+          - "-c"
+          - "log_min_messages=fatal"
+        env:
+        - name: POSTGRES_HOST
+          value: "/var/run/postgresql"
+        - name: PGPORT
+          value: "5432"
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POSTGRES_PASSWORD
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: JWT_SECRET
+        - name: POSTGRES_DB
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POSTGRES_DB
+        - name: POSTGRES_PORT
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POSTGRES_PORT
+        - name: POOLER_PROXY_PORT_TRANSACTION
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POOLER_PROXY_PORT_TRANSACTION
+        - name: POOLER_DEFAULT_POOL_SIZE
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POOLER_DEFAULT_POOL_SIZE
+        - name: POOLER_MAX_CLIENT_CONN
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POOLER_MAX_CLIENT_CONN
+        - name: POOLER_TENANT_ID
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POOLER_TENANT_ID
+        - name: POOLER_DB_POOL_SIZE
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POOLER_DB_POOL_SIZE
+        - name: KONG_HTTP_PORT
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: KONG_HTTP_PORT
+        - name: KONG_HTTPS_PORT
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: KONG_HTTPS_PORT
+        - name: PGRST_DB_SCHEMAS
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: PGRST_DB_SCHEMAS
+        - name: SITE_URL
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: SITE_URL
+        - name: ADDITIONAL_REDIRECT_URLS
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: ADDITIONAL_REDIRECT_URLS
+        - name: JWT_EXPIRY
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: JWT_EXPIRY
+        - name: DISABLE_SIGNUP
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: DISABLE_SIGNUP
+        - name: API_EXTERNAL_URL
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: API_EXTERNAL_URL
+        - name: MAILER_URLPATHS_CONFIRMATION
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: MAILER_URLPATHS_CONFIRMATION
+        - name: MAILER_URLPATHS_INVITE
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: MAILER_URLPATHS_INVITE
+        - name: MAILER_URLPATHS_RECOVERY
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: MAILER_URLPATHS_RECOVERY
+        - name: MAILER_URLPATHS_EMAIL_CHANGE
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: MAILER_URLPATHS_EMAIL_CHANGE
+        - name: ENABLE_EMAIL_SIGNUP
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: ENABLE_EMAIL_SIGNUP
+        - name: ENABLE_EMAIL_AUTOCONFIRM
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: ENABLE_EMAIL_AUTOCONFIRM
+        - name: SMTP_ADMIN_EMAIL
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: SMTP_ADMIN_EMAIL
+        - name: SMTP_HOST
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: SMTP_HOST
+        - name: SMTP_PORT
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: SMTP_PORT
+        - name: SMTP_USER
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: SMTP_USER
+        - name: SMTP_PASS
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: SMTP_PASS
+        - name: SMTP_SENDER_NAME
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: SMTP_SENDER_NAME
+        - name: ENABLE_ANONYMOUS_USERS
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: ENABLE_ANONYMOUS_USERS
+        - name: ENABLE_PHONE_SIGNUP
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: ENABLE_PHONE_SIGNUP
+        - name: ENABLE_PHONE_AUTOCONFIRM
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: ENABLE_PHONE_AUTOCONFIRM
+        - name: STUDIO_DEFAULT_ORGANIZATION
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: STUDIO_DEFAULT_ORGANIZATION
+        - name: STUDIO_DEFAULT_PROJECT
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: STUDIO_DEFAULT_PROJECT
+        - name: STUDIO_PORT
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: STUDIO_PORT
+        - name: SUPABASE_PUBLIC_URL
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: SUPABASE_PUBLIC_URL
+        - name: IMGPROXY_ENABLE_WEBP_DETECTION
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: IMGPROXY_ENABLE_WEBP_DETECTION
+        - name: OPENAI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: OPENAI_API_KEY
+        - name: FUNCTIONS_VERIFY_JWT
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: FUNCTIONS_VERIFY_JWT
+        - name: LOGFLARE_PUBLIC_ACCESS_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: LOGFLARE_PUBLIC_ACCESS_TOKEN
+        - name: LOGFLARE_PRIVATE_ACCESS_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: LOGFLARE_PRIVATE_ACCESS_TOKEN
+        - name: DOCKER_SOCKET_LOCATION
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: DOCKER_SOCKET_LOCATION
+        - name: GOOGLE_PROJECT_ID
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: GOOGLE_PROJECT_ID
+        - name: GOOGLE_PROJECT_NUMBER
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: GOOGLE_PROJECT_NUMBER
+        - name: ENABLE_SAML_SSO
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: ENABLE_SAML_SSO
+        - name: SAML_PRIVATE_KEY
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: SAML_PRIVATE_KEY
+        - name: GOTRUE_SAML_ATTRIBUTE_MAPPING
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: GOTRUE_SAML_ATTRIBUTE_MAPPING
+        volumeMounts:
+        - name: db-data
+          mountPath: /var/lib/postgresql/data
+        
+        # --- INIT SCRIPTS (98-99) ---
+        - name: db-init-vol
+          mountPath: /docker-entrypoint-initdb.d/init-scripts/00-_supabase.sql
+          subPath: _supabase.sql
+        - name: db-init-vol
+          mountPath: /docker-entrypoint-initdb.d/init-scripts/98-webhooks.sql
+          subPath: webhooks.sql
+        - name: db-init-vol
+          mountPath: /docker-entrypoint-initdb.d/init-scripts/99-roles.sql
+          subPath: roles.sql
+        - name: db-init-vol
+          mountPath: /docker-entrypoint-initdb.d/init-scripts/99-jwt.sql
+          subPath: jwt.sql
+
+        # --- MIGRATIONS (Sequential execution) ---
+        - name: app-schemas-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/98-extensions.sql
+          subPath: extensions.sql
+        - name: db-init-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-realtime.sql
+          subPath: realtime.sql
+        - name: db-init-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-logs.sql
+          subPath: logs.sql
+        - name: db-init-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-pooler.sql
+          subPath: pooler.sql
+        - name: app-schemas-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-00-profiles.sql
+          subPath: profiles.sql
+        - name: app-schemas-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-01-deep_search.sql
+          subPath: deep_search.sql
+        - name: app-schemas-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-02-files.sql
+          subPath: files.sql
+        - name: app-schemas-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-03-dash.sql
+          subPath: dash.sql
+        - name: app-schemas-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-04-flash_ppt.sql
+          subPath: flash_ppt.sql
+
+      volumes:
+      - name: db-data
+        persistentVolumeClaim:
+          claimName: postgres-data
+      - name: db-init-vol
+        configMap:
+          name: postgres-init-scripts
+      - name: app-schemas-vol
+        configMap:
+          name: postgres-app-schemas
+  volumeClaimTemplates:
+  - metadata:
+      name: db-data
+    spec:
+      accessModes: [ "ReadWriteOnce" ]
+      resources:
+        requests:
+          storage: 20Gi

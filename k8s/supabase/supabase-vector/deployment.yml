@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: supabase-vector
+  namespace: supabase
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: supabase-vector
+  template:
+    metadata:
+      labels:
+        app: supabase-vector
+    spec:
+      serviceAccountName: supabase-vector
+      containers:
+      - name: vector
+        image: timberio/vector:0.28.1-alpine
+        args: ["--config", "/etc/vector/vector.yml"]
+        ports:
+        - containerPort: 9001
+        env:
+        - name: VECTOR_SELF_NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: LOGFLARE_PUBLIC_ACCESS_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: LOGFLARE_PUBLIC_ACCESS_TOKEN
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 9001
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 9001
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        volumeMounts:
+        - name: vector-config
+          mountPath: /etc/vector/vector.yml
+          subPath: vector.yml
+          readOnly: true
+        - name: var-log-pods
+          mountPath: /var/log/pods
+          readOnly: true
+        - name: var-lib-docker-containers
+          mountPath: /var/lib/docker/containers
+          readOnly: true
+      volumes:
+      - name: vector-config
+        configMap:
+          name: vector-config
+      - name: var-log-pods
+        hostPath:
+          path: /var/log/pods
+      - name: var-lib-docker-containers
+        hostPath:
+          path: /var/lib/docker/containers

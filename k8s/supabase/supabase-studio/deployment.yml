@@ -1,0 +1,103 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: supabase-studio
+  namespace: supabase
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: supabase-studio
+  template:
+    metadata:
+      labels:
+        app: supabase-studio
+    spec:
+      initContainers:
+      - name: wait-for-analytics
+        image: busybox:1.36
+        command: ['sh', '-c', 'until nc -z analytics.supabase.svc.cluster.local 4000; do echo "waiting for supabase-analytics..."; sleep 5; done']
+      containers:
+      - name: studio
+        image: supabase/studio:2025.06.30-sha-6f5982d
+        ports:
+        - containerPort: 3000
+        env:
+        - name: HOSTNAME
+          value: "0.0.0.0"
+        - name: STUDIO_PG_META_URL
+          value: "http://meta:8080"
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POSTGRES_PASSWORD
+        - name: DASHBOARD_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: DASHBOARD_USERNAME
+        - name: DASHBOARD_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: DASHBOARD_PASSWORD
+        - name: DEFAULT_ORGANIZATION_NAME
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: STUDIO_DEFAULT_ORGANIZATION
+        - name: DEFAULT_PROJECT_NAME
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: STUDIO_DEFAULT_PROJECT
+        - name: OPENAI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: OPENAI_API_KEY
+        - name: SUPABASE_URL
+          value: "http://kong:8000"
+        - name: SUPABASE_PUBLIC_URL
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: SUPABASE_PUBLIC_URL
+        - name: SUPABASE_ANON_KEY
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: ANON_KEY
+        - name: SUPABASE_SERVICE_KEY
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: SERVICE_ROLE_KEY
+        - name: AUTH_JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: JWT_SECRET
+        - name: LOGFLARE_PRIVATE_ACCESS_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: LOGFLARE_PRIVATE_ACCESS_TOKEN
+        - name: LOGFLARE_URL
+          value: "http://analytics:4000"
+        - name: NEXT_PUBLIC_ENABLE_LOGS
+          value: "true"
+        - name: NEXT_ANALYTICS_BACKEND_PROVIDER
+          value: "postgres"
+        readinessProbe:
+          tcpSocket:
+            port: 3000
+          initialDelaySeconds: 15
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: 3000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          failureThreshold: 6

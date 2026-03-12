@@ -1,0 +1,198 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: supabase-auth
+  namespace: supabase
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: supabase-auth
+  template:
+    metadata:
+      labels:
+        app: supabase-auth
+    spec:
+      initContainers:
+      - name: wait-for-db
+        image: busybox:1.36
+        command:
+          - sh
+          - -c
+          - |
+            until nc -z supabase-db 5432; do
+              echo "Waiting for supabase-db..."
+              sleep 2
+            done
+      containers:
+      - name: gotrue
+        image: supabase/gotrue:v2.177.0
+        ports:
+        - containerPort: 9999
+        env:
+        - name: GOTRUE_API_HOST
+          value: "0.0.0.0"
+        - name: GOTRUE_API_PORT
+          value: "9999"
+        - name: API_EXTERNAL_URL
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: API_EXTERNAL_URL
+        - name: GOTRUE_DB_DRIVER
+          value: "postgres"
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POSTGRES_PASSWORD
+        - name: POSTGRES_HOST
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POSTGRES_HOST
+        - name: POSTGRES_PORT
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POSTGRES_PORT
+        - name: POSTGRES_DB
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POSTGRES_DB
+        - name: GOTRUE_DB_DATABASE_URL
+          value: "postgres://supabase_auth_admin:$(POSTGRES_PASSWORD)@$(POSTGRES_HOST):$(POSTGRES_PORT)/$(POSTGRES_DB)"
+        - name: GOTRUE_SITE_URL
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: SITE_URL
+        - name: GOTRUE_URI_ALLOW_LIST
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: ADDITIONAL_REDIRECT_URLS
+        - name: GOTRUE_DISABLE_SIGNUP
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: DISABLE_SIGNUP
+        - name: GOTRUE_JWT_ADMIN_ROLES
+          value: "service_role"
+        - name: GOTRUE_JWT_AUD
+          value: "authenticated"
+        - name: GOTRUE_JWT_DEFAULT_GROUP_NAME
+          value: "authenticated"
+        - name: GOTRUE_JWT_EXP
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: JWT_EXPIRY
+        - name: GOTRUE_JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: JWT_SECRET
+        - name: GOTRUE_EXTERNAL_EMAIL_ENABLED
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: ENABLE_EMAIL_SIGNUP
+        - name: GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: ENABLE_ANONYMOUS_USERS
+        - name: GOTRUE_MAILER_AUTOCONFIRM
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: ENABLE_EMAIL_AUTOCONFIRM
+        - name: GOTRUE_SAML_ENABLED
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: ENABLE_SAML_SSO
+        - name: GOTRUE_SAML_PRIVATE_KEY
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: SAML_PRIVATE_KEY
+        - name: GOTRUE_SAML_ATTRIBUTE_MAPPING
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: GOTRUE_SAML_ATTRIBUTE_MAPPING
+        - name: GOTRUE_SMTP_ADMIN_EMAIL
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: SMTP_ADMIN_EMAIL
+        - name: GOTRUE_SMTP_HOST
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: SMTP_HOST
+        - name: GOTRUE_SMTP_PORT
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: SMTP_PORT
+        - name: GOTRUE_SMTP_USER
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: SMTP_USER
+        - name: GOTRUE_SMTP_PASS
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: SMTP_PASS
+        - name: GOTRUE_SMTP_SENDER_NAME
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: SMTP_SENDER_NAME
+        - name: GOTRUE_MAILER_URLPATHS_INVITE
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: MAILER_URLPATHS_INVITE
+        - name: GOTRUE_MAILER_URLPATHS_CONFIRMATION
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: MAILER_URLPATHS_CONFIRMATION
+        - name: GOTRUE_MAILER_URLPATHS_RECOVERY
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: MAILER_URLPATHS_RECOVERY
+        - name: GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: MAILER_URLPATHS_EMAIL_CHANGE
+        - name: GOTRUE_EXTERNAL_PHONE_ENABLED
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: ENABLE_PHONE_SIGNUP
+        - name: GOTRUE_SMS_AUTOCONFIRM
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: ENABLE_PHONE_AUTOCONFIRM
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 9999
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 9999
+          initialDelaySeconds: 10
+          periodSeconds: 5

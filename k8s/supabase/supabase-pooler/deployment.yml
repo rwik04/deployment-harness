@@ -1,0 +1,149 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: supabase-pooler
+  namespace: supabase
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: supabase-pooler
+  template:
+    metadata:
+      labels:
+        app: supabase-pooler
+    spec:
+      initContainers:
+      - name: wait-for-db
+        image: busybox:1.36
+        command:
+          - sh
+          - -c
+          - |
+            until nc -z supabase-db 5432; do
+              echo "Waiting for supabase-db..."
+              sleep 2
+            done
+      - name: wait-for-analytics
+        image: busybox:1.36
+        command: ['sh', '-c', 'until nc -z analytics.supabase.svc.cluster.local 4000; do echo "waiting for supabase-analytics..."; sleep 5; done']
+      containers:
+      - name: supavisor
+        image: supabase/supavisor:2.5.7
+        ports:
+        - name: http
+          containerPort: 4000
+        - name: postgres
+          containerPort: 5432
+        - name: transaction
+          containerPort: 6543
+        command: ["/bin/sh", "-c"]
+        args:
+        - >-
+          /app/bin/migrate &&
+          /app/bin/supavisor eval "$(cat /etc/pooler/pooler.exs)" &&
+          /app/bin/server
+        env:
+        - name: PORT
+          value: "4000"
+        - name: POSTGRES_PORT
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POSTGRES_PORT
+        - name: POSTGRES_DB
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POSTGRES_DB
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POSTGRES_PASSWORD
+        - name: POSTGRES_HOST
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POSTGRES_HOST
+        - name: DASHBOARD_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: DASHBOARD_USERNAME
+        - name: DASHBOARD_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: DASHBOARD_PASSWORD
+        - name: DATABASE_URL
+          value: "ecto://supabase_admin:$(POSTGRES_PASSWORD)@$(POSTGRES_HOST):$(POSTGRES_PORT)/_supabase"
+        - name: CLUSTER_POSTGRES
+          value: "true"
+        - name: SECRET_KEY_BASE
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: SECRET_KEY_BASE
+        - name: VAULT_ENC_KEY
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: VAULT_ENC_KEY
+        - name: API_JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: JWT_SECRET
+        - name: METRICS_JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: JWT_SECRET
+        - name: REGION
+          value: "local"
+        - name: ERL_AFLAGS
+          value: "-proto_dist inet_tcp"
+        - name: POOLER_TENANT_ID
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POOLER_TENANT_ID
+        - name: POOLER_DEFAULT_POOL_SIZE
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POOLER_DEFAULT_POOL_SIZE
+        - name: POOLER_MAX_CLIENT_CONN
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POOLER_MAX_CLIENT_CONN
+        - name: POOLER_POOL_MODE
+          value: "transaction"
+        - name: DB_POOL_SIZE
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POOLER_DB_POOL_SIZE
+        readinessProbe:
+          httpGet:
+            path: /api/health
+            port: 4000
+          initialDelaySeconds: 15
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: 4000
+          initialDelaySeconds: 15
+          periodSeconds: 10
+          failureThreshold: 5
+        volumeMounts:
+        - name: pooler-config
+          mountPath: /etc/pooler/pooler.exs
+          subPath: pooler.exs
+      volumes:
+      - name: pooler-config
+        configMap:
+          name: pooler-config

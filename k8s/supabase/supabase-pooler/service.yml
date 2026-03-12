@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: supavisor
+  namespace: supabase
+spec:
+  selector:
+    app: supabase-pooler
+  ports:
+  - name: http
+    port: 4000
+    targetPort: 4000
+  - name: postgres
+    port: 5432
+    targetPort: 5432
+  - name: transaction
+    port: 6543
+    targetPort: 6543

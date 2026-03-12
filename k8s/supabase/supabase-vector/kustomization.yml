@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+configMapGenerator:
+  - name: vector-config
+    namespace: supabase
+    files:
+      - vector.yml=./volumes/logs/vector.yml  
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+resources:
+  - rbac.yml
+  - deployment.yml
+  - service.yml

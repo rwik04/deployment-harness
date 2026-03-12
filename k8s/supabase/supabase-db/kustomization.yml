@@ -1,0 +1,35 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - statefulset.yml
+  - service.yml
+  - migration-job.yml
+  - app-migration-job.yml
+
+configMapGenerator:
+  - name: postgres-init-scripts
+    namespace: supabase
+    files:
+      - volumes/db/_supabase.sql
+      - volumes/db/jwt.sql
+      - volumes/db/logs.sql
+      - volumes/db/pooler.sql
+      - volumes/db/realtime.sql
+      - volumes/db/roles.sql
+      - volumes/db/webhooks.sql
+
+  - name: postgres-app-schemas
+    namespace: supabase
+    files:
+      - volumes/application_dbs/dash.sql
+      - volumes/application_dbs/deep_search.sql
+      - volumes/application_dbs/extensions.sql
+      - volumes/application_dbs/files.sql
+      - volumes/application_dbs/flash_ppt.sql
+      - volumes/application_dbs/job_queue.sql
+      - volumes/application_dbs/profiles.sql
+      - volumes/application_dbs/querier.sql
+
+generatorOptions:
+  disableNameSuffixHash: true

@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: supabase-meta
+  namespace: supabase
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: supabase-meta
+  template:
+    metadata:
+      labels:
+        app: supabase-meta
+    spec:
+      initContainers:
+      - name: wait-for-supabase-db
+        image: busybox:1.36
+        command: ['sh', '-c', 'until nc -z supabase-db.supabase.svc.cluster.local 5432; do echo "waiting for supabase-db..."; sleep 5; done']
+      containers:
+      - name: postgres-meta
+        image: supabase/postgres-meta:v0.91.0
+        ports:
+        - containerPort: 8080
+        env:
+        - name: PG_META_PORT
+          value: "8080"
+        - name: PG_META_DB_HOST
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POSTGRES_HOST
+        - name: PG_META_DB_PORT
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POSTGRES_PORT
+        - name: PG_META_DB_NAME
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POSTGRES_DB
+        - name: PG_META_DB_USER
+          value: "supabase_admin"
+        - name: PG_META_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: POSTGRES_PASSWORD

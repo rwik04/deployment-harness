@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: supabase-kong
+  namespace: supabase
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: supabase-kong
+  template:
+    metadata:
+      labels:
+        app: supabase-kong
+    spec:
+      initContainers:
+      - name: wait-for-analytics
+        image: busybox:1.36
+        command: ['sh', '-c', 'until nc -z analytics.supabase.svc.cluster.local 4000; do echo "waiting for supabase-analytics..."; sleep 5; done']
+      containers:
+      - name: kong
+        image: kong:2.8.1
+        ports:
+        - name: http
+          containerPort: 8000
+        - name: https
+          containerPort: 8443
+        env:
+        - name: KONG_DATABASE
+          value: "off"
+        - name: KONG_DECLARATIVE_CONFIG
+          value: /home/kong/kong.yml
+        - name: KONG_DNS_ORDER
+          value: "LAST,A,CNAME"
+        - name: KONG_PLUGINS
+          value: "request-transformer,cors,key-auth,acl,basic-auth"
+        - name: KONG_NGINX_PROXY_PROXY_BUFFER_SIZE
+          value: "160k"
+        - name: KONG_NGINX_PROXY_PROXY_BUFFERS
+          value: "64 160k"
+        - name: SUPABASE_ANON_KEY
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: ANON_KEY
+        - name: SUPABASE_SERVICE_KEY
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: SERVICE_ROLE_KEY
+        - name: DASHBOARD_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: DASHBOARD_USERNAME
+        - name: DASHBOARD_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: DASHBOARD_PASSWORD
+        command: ["/bin/bash", "-c"]
+        args:
+        - >-
+          eval "echo \"$(cat /home/kong/temp.yml)\"" > /home/kong/kong.yml &&
+          /docker-entrypoint.sh kong docker-start
+        volumeMounts:
+        - name: kong-config
+          mountPath: /home/kong/temp.yml
+          subPath: kong.yml
+      volumes:
+      - name: kong-config
+        configMap:
+          name: kong-config
