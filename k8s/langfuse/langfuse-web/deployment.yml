@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: langfuse-web
+  namespace: langfuse
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: langfuse-web
+  template:
+    metadata:
+      labels:
+        app: langfuse-web
+    spec:
+      initContainers:
+      - name: wait-for-db
+        image: busybox:1.36
+        command:
+          - sh
+          - -c
+          - |
+            until nc -z langfuse-db 5432; do
+              echo "Waiting for langfuse-db..."
+              sleep 2
+            done
+      - name: wait-for-minio
+        image: busybox:1.36
+        command:
+          - sh
+          - -c
+          - |
+            until nc -z minio.minio.svc.cluster.local 9000; do
+              echo "Waiting for langfuse-minio..."
+              sleep 2
+            done
+      - name: wait-for-redis
+        image: busybox:1.36
+        command:
+          - sh
+          - -c
+          - |
+            until nc -z redis.redis.svc.cluster.local 6379; do
+              echo "Waiting for langfuse-redis..."
+              sleep 2
+            done
+      - name: wait-for-clickhouse
+        image: busybox:1.36
+        command:
+          - sh
+          - -c
+          - |
+            until nc -z langfuse-clickhouse 8123; do
+              echo "Waiting for langfuse-clickhouse..."
+              sleep 2
+            done
+      containers:
+      - name: langfuse-web
+        image: docker.io/langfuse/langfuse:3
+        ports:
+        - containerPort: 3000
+          name: http
+        envFrom:
+        - secretRef:
+            name: langfuse-secrets
+        readinessProbe:
+          httpGet:
+            path: /api/public/health
+            port: 3000
+          initialDelaySeconds: 15
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 5
+        livenessProbe:
+          httpGet:
+            path: /api/public/health
+            port: 3000
+          initialDelaySeconds: 15
+          periodSeconds: 10
+          failureThreshold: 3
