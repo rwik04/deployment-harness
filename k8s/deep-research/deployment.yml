@@ -1,0 +1,124 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: deep-research
+  namespace: deep-research
+  labels:
+    app: deep-research
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: deep-research
+  template:
+    metadata:
+      labels:
+        app: deep-research
+    spec:
+      containers:
+      - name: deep-research
+        image: localhost/deep-research:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8003
+          name: http
+        env:
+        - name: CORS_ALLOW_CREDENTIALS
+          valueFrom:
+            secretKeyRef:
+              name: deep-research-secrets
+              key: CORS_ALLOW_CREDENTIALS
+        - name: CORS_ALLOW_ORIGINS
+          valueFrom:
+            secretKeyRef:
+              name: deep-research-secrets
+              key: CORS_ALLOW_ORIGINS
+        - name: DIGITAL_OCEAN_SSH_KEY
+          valueFrom:
+            secretKeyRef:
+              name: deep-research-secrets
+              key: DIGITAL_OCEAN_SSH_KEY
+        - name: DROPLET_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: deep-research-secrets
+              key: DROPLET_USERNAME
+        - name: ENABLE_STEERING
+          valueFrom:
+            secretKeyRef:
+              name: deep-research-secrets
+              key: ENABLE_STEERING
+        - name: ENABLE_VISUALIZATIONS
+          valueFrom:
+            secretKeyRef:
+              name: deep-research-secrets
+              key: ENABLE_VISUALIZATIONS
+        - name: HOST
+          valueFrom:
+            secretKeyRef:
+              name: deep-research-secrets
+              key: HOST
+        - name: INFISICAL_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              name: deep-research-secrets
+              key: INFISICAL_CLIENT_ID
+        - name: INFISICAL_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: deep-research-secrets
+              key: INFISICAL_CLIENT_SECRET
+        - name: INFISICAL_PROJECT_ID
+          valueFrom:
+            secretKeyRef:
+              name: deep-research-secrets
+              key: INFISICAL_PROJECT_ID
+        - name: INFISICAL_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: deep-research-secrets
+              key: INFISICAL_TOKEN
+        - name: INTERNAL_API_KEY
+          valueFrom:
+        - name: OPENAI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: deep-research-secrets
+              key: OPENAI_API_KEY
+        - name: SUPABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: deep-research-secrets
+              key: SUPABASE_URL
+        - name: SUPABASE_ANON_KEY
+          valueFrom:
+            secretKeyRef:
+              name: deep-research-secrets
+              key: SUPABASE_ANON_KEY
+        - name: DEFAULT_LLM_MODEL
+          value: "gpt-4o"
+        - name: CORS_ALLOW_ORIGINS
+          value: "*"
+        - name: PYTHONUNBUFFERED
+          value: "1"
+        resources:
+          limits:
+            cpu: "2000m"
+            memory: 4Gi
+          requests:
+            cpu: "500m"
+            memory: 2Gi
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8003
+          initialDelaySeconds: 30
+          periodSeconds: 15
+          timeoutSeconds: 5
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8003
+          initialDelaySeconds: 15
+          periodSeconds: 10
+          timeoutSeconds: 3

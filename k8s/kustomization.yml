@@ -3,6 +3,7 @@ kind: Kustomization
 
 resources:
   - clickhouse/
+  - deep-research/
   - infisical/
   - neo4j/
   - qdrant/
@@ -10,3 +11,4 @@ resources:
   - smtp/
   - supabase/
   - toolbox/
+  - deep-research/

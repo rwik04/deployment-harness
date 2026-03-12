@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: deep-research-service
+  namespace: deep-research
+spec:
+  selector:
+    app: deep-research
+  ports:
+    - protocol: TCP
+      port: 8003
+      targetPort: 8003
+      name: http
+  type: ClusterIP
