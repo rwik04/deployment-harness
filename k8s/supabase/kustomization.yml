@@ -10,7 +10,6 @@ resources:
   - supabase-storage/
   - supabase-rest/
   - supabase-realtime/
-  - supabase-minio/
   - supabase-meta/
   - supabase-imgproxy/
   - supabase-auth/
