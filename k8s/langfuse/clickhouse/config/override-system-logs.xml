@@ -1,0 +1,6 @@
+<clickhouse>
+  <!-- Reduce ClickHouse internal log volume persisted into system.text_log -->
+  <text_log>
+    <level>warning</level>
+  </text_log>
+</clickhouse>
