@@ -1,0 +1,180 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: enterprise-retreival
+  namespace: enterprise-retreival
+  labels:
+    app: enterprise-retreival
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: enterprise-retreival
+  template:
+    metadata:
+      labels:
+        app: enterprise-retreival
+    spec:
+      containers:
+      - name: enterprise-retreival
+        image: localhost/enterprise_retreival-service:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8002
+          name: http
+        env:
+        - name: DIGITAL_OCEAN_SSH_KEY
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: DIGITAL_OCEAN_SSH_KEY
+        - name: DROPLET_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: DROPLET_USERNAME
+        - name: EMBEDDING_BINDING
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: EMBEDDING_BINDING
+        - name: EMBEDDING_BINDING_API_KEY_0
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: EMBEDDING_BINDING_API_KEY_0
+        - name: EMBEDDING_BINDING_HOST
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: EMBEDDING_BINDING_HOST
+        - name: EMBEDDING_MODEL
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: EMBEDDING_MODEL
+        - name: PORT
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: PORT
+        - name: HOST
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: HOST
+        - name: INFISICAL_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: INFISICAL_CLIENT_ID
+        - name: INFISICAL_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: INFISICAL_CLIENT_SECRET
+        - name: INFISICAL_PROJECT_ID
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: INFISICAL_PROJECT_ID
+        - name: INFISICAL_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: INFISICAL_TOKEN
+        - name: INTERNAL_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: INTERNAL_API_KEY
+        - name: LLM_BINDING
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: LLM_BINDING
+        - name: LLM_BINDING_API_KEY_0
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: LLM_BINDING_API_KEY_0
+        - name: LLM_BINDING_HOST
+          valueFrom: 
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: LLM_BINDING_HOST
+        - name: LLM_MODEL
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: LLM_MODEL
+        - name: NEO4J_DATABASE
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: NEO4J_DATABASE
+        - name: NEO4J_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: NEO4J_PASSWORD
+        - name: NEO4J_URI
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: NEO4J_URI
+        - name: NEO4J_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: NEO4J_USERNAME
+        - name: QDRANT_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: QDRANT_API_KEY
+        - name: QDRANT_COLLECTION_PER_WORKSPACE
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: QDRANT_COLLECTION_PER_WORKSPACE
+        - name: QDRANT_URL
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: QDRANT_URL
+        - name: REDIS_URI
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: REDIS_URI
+        - name: WORKSPACE
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: WORKSPACE
+        - name: PIP_NO_CACHE_DIR
+          value: "1"
+        - name: PYTHONUNBUFFERED
+          value: "1"
+        resources:
+          limits:
+            cpu: "2000m"
+            memory: 4Gi
+          requests:
+            cpu: "500m"
+            memory: 2Gi
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8002
+          initialDelaySeconds: 30
+          periodSeconds: 15
+          timeoutSeconds: 5
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8002
+          initialDelaySeconds: 15
+          periodSeconds: 10
+          timeoutSeconds: 3
