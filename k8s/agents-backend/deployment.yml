@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agents-backend
+  namespace: agents-backend
+  labels:
+    app: agents-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: agents-backend
+  template:
+    metadata:
+      labels:
+        app: agents-backend
+    spec:
+      containers:
+        - name: agents-backend
+          image: localhost/agents-backend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+              name: http
+          envFrom:
+            - secretRef:
+                name: agents-backend-secrets
+          volumeMounts:
+            - name: backend-data
+              mountPath: /data
+          resources:
+            limits:
+              memory: "768Mi"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+      volumes:
+        - name: backend-data
+          emptyDir: {}
+
