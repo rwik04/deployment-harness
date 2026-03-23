@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
       - name: querier
-        image: localhost/querier-service:latest
+        image: localhost/querier-service:1.7
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 8001
@@ -68,6 +68,11 @@ spec:
             secretKeyRef:
               name: querier-secrets
               key: INTERNAL_API_KEY
+        - name: OPENAI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: querier-secrets
+              key: OPENAI_API_KEY
         - name: PIP_NO_CACHE_DIR
           value: "1"
         - name: PYTHONUNBUFFERED

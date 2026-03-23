@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS deep_search_conversations (
   result_metadata jsonb DEFAULT '{}'::jsonb,
   
   created_at      timestamptz DEFAULT now(),
+  updated_at      timestamptz DEFAULT now(),
   finished_at     timestamptz,
 
   -- Status constraint for data integrity

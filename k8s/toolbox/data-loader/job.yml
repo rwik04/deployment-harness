@@ -26,7 +26,10 @@ spec:
               name: toolbox-secrets
               key: POSTGRES_PASSWORD
         - name: POSTGRES_DB_NAME
-          value: "postgres"
+          valueFrom:
+            secretKeyRef:
+              name: toolbox-secrets
+              key: POSTGRES_DB_NAME
         - name: DB_HOST
           value: "db1"
         - name: DB_PORT

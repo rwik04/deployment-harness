@@ -27,7 +27,7 @@ spec:
           - -c
           - |
             echo "Waiting for supabase-auth to create auth schema..."
-            until wget -qO- http://supabase-auth:9999/health >/dev/null 2>&1; do
+            until wget -qO- http://auth:9999/health >/dev/null 2>&1; do
               echo "Waiting for supabase-auth..."
               sleep 5
             done

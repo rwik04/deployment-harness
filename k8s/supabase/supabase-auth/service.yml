@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: supabase-auth
+  name: auth
   namespace: supabase
 spec:
   selector:

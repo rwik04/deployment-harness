@@ -113,16 +113,25 @@ spec:
           value: "true"
         - name: IMGPROXY_URL
           value: "http://imgproxy:5001"
+        startupProbe:
+          httpGet:
+            path: /status
+            port: 5000
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 24
         readinessProbe:
           httpGet:
             path: /status
             port: 5000
-          initialDelaySeconds: 10
           periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 3
         livenessProbe:
           httpGet:
             path: /status
             port: 5000
-          initialDelaySeconds: 10
-          periodSeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 5
           failureThreshold: 3
