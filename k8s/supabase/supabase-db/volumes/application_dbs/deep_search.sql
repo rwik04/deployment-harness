@@ -241,13 +241,13 @@ CREATE OR REPLACE FUNCTION sync_conversation_user_id()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = ''
+SET search_path = 'public'
 AS $$
 BEGIN
   -- If user_id is not provided, get it from the chat
   IF NEW.user_id IS NULL THEN
     SELECT user_id INTO NEW.user_id
-    FROM deep_search_chats
+    FROM public.deep_search_chats
     WHERE chat_id = NEW.chat_id;
   END IF;
   RETURN NEW;
