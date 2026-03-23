@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dash
+  namespace: dash
+  labels:
+    app: dash
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dash
+  template:
+    metadata:
+      labels:
+        app: dash
+    spec:
+      containers:
+      - name: dash
+        image: localhost/dash-service:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8004
+          name: http
+        envFrom:
+        - secretRef:
+            name: dash-secrets
+        env:
+        - name: PYTHONUNBUFFERED
+          value: "1"
+        - name: DEFAULT_LLM_PROVIDER
+          value: "openai"
+        - name: DEFAULT_LLM_MODEL
+          value: "gpt-4o"
+        - name: SANDBOX_SERVICE_URL
+          value: "http://sandbox.dash.svc.cluster.local:9000"
+        resources:
+          requests:
+            cpu: 250m
+            memory: 512Mi
+          limits:
+            cpu: "2"
+            memory: 2Gi
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8004
+          initialDelaySeconds: 30
+          periodSeconds: 15
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8004
+          initialDelaySeconds: 15
+          periodSeconds: 10
+          timeoutSeconds: 5
