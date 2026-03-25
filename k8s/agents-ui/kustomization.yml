@@ -4,6 +4,6 @@ kind: Kustomization
 resources:
   - namespace.yml
   - secret-store.yml
-  - pvc.yml
   - deployment.yml
   - service.yml
+  - ingress.yml
