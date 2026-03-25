@@ -1,5 +1,5 @@
-resource "aws_ecr_repository" "finaiance" {
-  name                 = "finaiance"
+resource "aws_ecr_repository" "agents-ui" {
+  name                 = "agents-ui"
   image_tag_mutability = "MUTABLE"
   force_delete         = true
 
@@ -9,5 +9,5 @@ resource "aws_ecr_repository" "finaiance" {
 }
 
 output "ecr_repository_url" {
-  value = aws_ecr_repository.finaiance.repository_url
+  value = aws_ecr_repository.agents-ui.repository_url
 }

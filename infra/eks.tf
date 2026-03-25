@@ -19,11 +19,14 @@ module "eks" {
   endpoint_public_access = true
   endpoint_private_access = true
 
+  create_node_security_group = false
+
   eks_managed_node_groups = {
     spot_nodes = {
-      instance_types = ["t3.micro"]
-      capacity_type  = "SPOT"
-      iam_role_arn = aws_iam_role.eks_nodes.arn
+      instance_types    = ["t3.micro"]
+      capacity_type     = "SPOT"
+      iam_role_arn      = aws_iam_role.eks_nodes.arn
+      max_pods_per_node = 110
       
       min_size     = 1
       max_size     = 1
@@ -36,13 +39,14 @@ module "eks" {
     }
 
     on_demand_nodes = {
-      instance_types = ["t3.micro"]
-      capacity_type  = "ON_DEMAND"
-      iam_role_arn = aws_iam_role.eks_nodes.arn
+      instance_types    = ["t3.micro"]
+      capacity_type     = "ON_DEMAND"
+      iam_role_arn      = aws_iam_role.eks_nodes.arn
+      max_pods_per_node = 110
 
       min_size     = 1
-      max_size     = 1
-      desired_size = 1
+      max_size     = 3
+      desired_size = 3
       labels = {
         compute_type = "ec2"
       }
@@ -54,12 +58,37 @@ module "eks" {
     vpc-cni = {
         most_recent = true
         before_compute = true
+        configuration_values = jsonencode({
+          env = {
+            ENABLE_PREFIX_DELEGATION = "true"
+            WARM_PREFIX_TARGET       = "1"
+          }
+        })
+    }
+    aws-ebs-csi-driver = {
+        most_recent = true
+        service_account_role_arn = module.ebs_csi_irsa_role.iam_role_arn
     }
     kube-proxy = {
         most_recent = true
     }
     coredns = {
         most_recent = true
+    }
+  }
+}
+
+module "ebs_csi_irsa_role" {
+  source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts-eks"
+  version = "~> 5.0"
+
+  role_name             = "ebs-csi-role-${module.eks.cluster_name}"
+  attach_ebs_csi_policy = true 
+
+  oidc_providers = {
+    main = {
+      provider_arn               = module.eks.oidc_provider_arn
+      namespace_service_accounts = ["kube-system:ebs-csi-controller-sa"]
     }
   }
 }
