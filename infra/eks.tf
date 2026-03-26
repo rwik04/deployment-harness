@@ -19,7 +19,9 @@ module "eks" {
   endpoint_public_access = true
   endpoint_private_access = true
 
-  create_node_security_group = false
+  node_security_group_tags = {
+    "kubernetes.io/cluster/finaiance-cluster" = null
+  }
 
   eks_managed_node_groups = {
     spot_nodes = {
