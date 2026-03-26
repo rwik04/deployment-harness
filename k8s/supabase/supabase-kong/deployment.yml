@@ -16,7 +16,7 @@ spec:
       initContainers:
       - name: wait-for-analytics
         image: busybox:1.36
-        command: ['sh', '-c', 'until nc -z analytics.supabase.svc.cluster.local 4000; do echo "waiting for supabase-analytics..."; sleep 5; done']
+        command: ['sh', '-c', 'until nc -z analytics 4000; do echo "waiting for supabase-analytics..."; sleep 5; done']
       containers:
       - name: kong
         image: kong:2.8.1

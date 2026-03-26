@@ -21,6 +21,7 @@ spec:
       containers:
       - name: postgres
         image: supabase/postgres:15.8.1.060
+        command: ["/bin/bash", "-c"]
         args:
           - "postgres"
           - "-c"
@@ -32,6 +33,8 @@ spec:
           value: "/var/run/postgresql"
         - name: PGPORT
           value: "5432"
+        - name: PGDATA
+          value: "/var/lib/postgresql/data/pgdata"
         - name: POSTGRES_PASSWORD
           valueFrom:
             secretKeyRef:
@@ -315,9 +318,6 @@ spec:
           subPath: flash_ppt.sql
 
       volumes:
-      - name: db-data
-        persistentVolumeClaim:
-          claimName: postgres-data
       - name: db-init-vol
         configMap:
           name: postgres-init-scripts
@@ -329,6 +329,7 @@ spec:
       name: db-data
     spec:
       accessModes: [ "ReadWriteOnce" ]
+      storageClassName: gp3
       resources:
         requests:
-          storage: 20Gi
+          storage: 80Gi

@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: agents-backend
-          image: localhost/agents-backend:latest
+          image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/agents-backend:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
@@ -29,8 +29,12 @@ spec:
             - name: backend-data
               mountPath: /data
           resources:
+            requests:
+              cpu: 50m
+              memory: 192Mi
             limits:
-              memory: "768Mi"
+              cpu: 300m
+              memory: 320Mi
           livenessProbe:
             httpGet:
               path: /health
