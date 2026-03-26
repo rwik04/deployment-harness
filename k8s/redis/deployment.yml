@@ -33,6 +33,7 @@ metadata:
   namespace: redis
 spec:
   accessModes: ["ReadWriteOnce"]
+  storageClassName: gp3
   resources:
     requests:
       storage: 2Gi
