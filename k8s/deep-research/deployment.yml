@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
       - name: deep-research
-        image: localhost/deep-research:latest
+        image: localhost/deep-research:1.0
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 8003
@@ -80,6 +80,9 @@ spec:
               key: INFISICAL_TOKEN
         - name: INTERNAL_API_KEY
           valueFrom:
+            secretKeyRef:
+              name: deep-research-secrets
+              key: INTERNAL_API_KEY
         - name: OPENAI_API_KEY
           valueFrom:
             secretKeyRef:
