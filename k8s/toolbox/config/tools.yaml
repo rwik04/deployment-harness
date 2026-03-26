@@ -7,6 +7,14 @@ sources:
     user: ${DB_USER}
     password: ${DB_PASSWORD}
 
+  finai_db_2:
+    kind: ${DB_2_KIND}
+    host: ${DB_2_HOST}
+    port: ${DB_2_PORT}
+    database: ${DB_2_NAME}
+    user: ${DB_2_USER}
+    password: ${DB_2_PASSWORD}
+
   metadata_db:
     kind: postgres
     host: metadata-db
@@ -48,6 +56,43 @@ tools:
         AND table_schema = 'public'
       ORDER BY table_name, ordinal_position
     description: Get schema information for specified tables from database finai_db_1
+    parameters:
+      - name: table_names
+        type: string
+        description: Comma-separated list of table names
+
+  execute_sql_2:
+    kind: postgres-execute-sql
+    source: finai_db_2
+    description: Execute a SQL query on database finai_db_2
+
+  get_all_table_names_2:
+    kind: postgres-sql
+    source: finai_db_2
+    statement: |
+      SELECT array_agg(table_name) as table_names
+      FROM information_schema.tables
+      WHERE table_type = 'BASE TABLE'
+        AND table_schema = 'public'
+        AND table_name NOT LIKE 'pg\_%'
+        AND table_name NOT LIKE 'sql\_%'
+    description: Get names of all tables in database finai_db_2
+
+  get_table_schema_2:
+    kind: postgres-sql
+    source: finai_db_2
+    statement: |
+      SELECT
+        table_name,
+        column_name,
+        data_type,
+        column_default,
+        is_nullable
+      FROM information_schema.columns
+      WHERE table_name = ANY(string_to_array($1, ','))
+        AND table_schema = 'public'
+      ORDER BY table_name, ordinal_position
+    description: Get schema information for specified tables from database finai_db_2
     parameters:
       - name: table_names
         type: string
