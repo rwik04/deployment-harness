@@ -184,15 +184,20 @@ spec:
             secretKeyRef:
               name: supabase-secrets
               key: ENABLE_PHONE_AUTOCONFIRM
+        # Match docker-compose healthcheck (5s timeout). Default K8s probe timeout is 1s and
+        # caused false failures under load (context deadline exceeded) and CrashLoopBackOff.
         readinessProbe:
           httpGet:
             path: /health
             port: 9999
           initialDelaySeconds: 10
           periodSeconds: 5
+          timeoutSeconds: 5
         livenessProbe:
           httpGet:
             path: /health
             port: 9999
-          initialDelaySeconds: 10
-          periodSeconds: 5
+          initialDelaySeconds: 15
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 5
