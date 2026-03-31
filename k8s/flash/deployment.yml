@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flash
+  namespace: flash
+  labels:
+    app: flash
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flash
+  template:
+    metadata:
+      labels:
+        app: flash
+    spec:
+      containers:
+        - name: flash
+          image: localhost/flash-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8007
+              name: http
+          env:
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: APP_DATA_DIRECTORY
+              value: "/app_data"
+            - name: TEMP_DIRECTORY
+              value: "/tmp/flash"
+          envFrom:
+            - secretRef:
+                name: flash-secrets
+          volumeMounts:
+            - name: app-data
+              mountPath: /app_data
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8007
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8007
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+      volumes:
+        - name: app-data
+          emptyDir: {}
