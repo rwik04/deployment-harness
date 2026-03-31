@@ -75,6 +75,25 @@ spec:
 
           echo "========== INIT SCRIPTS =========="
           run_sql /scripts/init/_supabase.sql
+
+          # Create pgsodium + vault (required by profiles.sql api_secrets table)
+          # This mirrors the built-in Supabase migration 20221207154255
+          echo "========================================"
+          echo "Creating pgsodium and vault extensions..."
+          echo "========================================"
+          psql -v ON_ERROR_STOP=0 -c "CREATE EXTENSION IF NOT EXISTS pgsodium;"
+          psql -v ON_ERROR_STOP=0 -c "CREATE EXTENSION IF NOT EXISTS supabase_vault;"
+          psql -v ON_ERROR_STOP=0 -c "GRANT pgsodium_keyiduser TO postgres WITH ADMIN OPTION;"
+          psql -v ON_ERROR_STOP=0 -c "GRANT pgsodium_keyholder TO postgres WITH ADMIN OPTION;"
+          psql -v ON_ERROR_STOP=0 -c "GRANT pgsodium_keymaker TO postgres WITH ADMIN OPTION;"
+          psql -v ON_ERROR_STOP=0 -c "GRANT EXECUTE ON FUNCTION pgsodium.crypto_aead_det_decrypt(bytea, bytea, uuid, bytea) TO service_role;"
+          psql -v ON_ERROR_STOP=0 -c "GRANT EXECUTE ON FUNCTION pgsodium.crypto_aead_det_encrypt(bytea, bytea, uuid, bytea) TO service_role;"
+          psql -v ON_ERROR_STOP=0 -c "GRANT EXECUTE ON FUNCTION pgsodium.crypto_aead_det_keygen TO service_role;"
+          psql -v ON_ERROR_STOP=0 -c "GRANT USAGE ON SCHEMA vault TO postgres WITH GRANT OPTION;"
+          psql -v ON_ERROR_STOP=0 -c "GRANT SELECT, DELETE ON vault.secrets, vault.decrypted_secrets TO postgres WITH GRANT OPTION;"
+          echo "--- vault setup done"
+          echo ""
+
           run_sql /scripts/app/extensions.sql
           run_sql /scripts/init/roles.sql
           run_sql /scripts/init/webhooks.sql

@@ -79,12 +79,15 @@ spec:
           }
 
           echo "========== APP SCHEMA MIGRATIONS =========="
-          run_sql /scripts/app/dash.sql
-          run_sql /scripts/app/deep_search.sql
+          # Order matters: profiles.sql creates helper functions (get_user_id, get_user_role)
+          # that all other schemas depend on. files.sql creates user_files table that
+          # dash.sql references. deep_search/flash_ppt depend on profiles helpers.
+          run_sql /scripts/app/profiles.sql
           run_sql /scripts/app/files.sql
+          run_sql /scripts/app/deep_search.sql
+          run_sql /scripts/app/dash.sql
           run_sql /scripts/app/flash_ppt.sql
           run_sql /scripts/app/job_queue.sql
-          run_sql /scripts/app/profiles.sql
           run_sql /scripts/app/querier.sql
 
           echo "=========================================="
