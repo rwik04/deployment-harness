@@ -36,6 +36,30 @@ BEGIN
   END IF;
 END $$;
 
+-- Transfer ownership of all functions in the auth schema to supabase_auth_admin.
+-- The supabase/postgres image creates auth.uid(), auth.role(), auth.email(), auth.jwt()
+-- as the postgres user, but GoTrue needs to own them to run CREATE OR REPLACE during migrations.
+DO $$
+DECLARE
+  _rec RECORD;
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'auth') THEN
+    FOR _rec IN
+      SELECT p.oid::regprocedure AS func_signature
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+      JOIN pg_roles r ON r.oid = p.proowner
+      WHERE n.nspname = 'auth'
+        AND r.rolname <> 'supabase_auth_admin'
+    LOOP
+      EXECUTE format('ALTER FUNCTION %s OWNER TO supabase_auth_admin', _rec.func_signature);
+    END LOOP;
+  END IF;
+END $$;
+
+ALTER SCHEMA auth OWNER TO supabase_auth_admin;
+
 GRANT ALL ON SCHEMA auth TO supabase_auth_admin;
 GRANT ALL ON ALL TABLES IN SCHEMA auth TO supabase_auth_admin;
 GRANT ALL ON ALL SEQUENCES IN SCHEMA auth TO supabase_auth_admin;
+GRANT ALL ON ALL FUNCTIONS IN SCHEMA auth TO supabase_auth_admin;

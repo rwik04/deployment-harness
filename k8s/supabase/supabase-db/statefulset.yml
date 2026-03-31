@@ -15,17 +15,41 @@ spec:
         app: supabase-db
     spec:
       initContainers:
+      - name: fix-permissions
+        image: busybox:1.36
+        command:
+        - sh
+        - -c
+        - |
+          # If pgdata was never fully initialized, wipe so entrypoint re-runs initdb
+          if [ ! -f /var/lib/postgresql/data/pgdata/PG_VERSION ]; then
+            echo "No valid PG data found — cleaning for fresh init"
+            rm -rf /var/lib/postgresql/data/*
+          fi
+          chown -R 105:106 /var/lib/postgresql/data
+          chmod 700 /var/lib/postgresql/data
+          chown 105:106 /var/run/postgresql
+          chmod 775 /var/run/postgresql
+        volumeMounts:
+        - name: db-data
+          mountPath: /var/lib/postgresql/data
+        - name: run-postgresql
+          mountPath: /var/run/postgresql
       - name: wait-for-vector
         image: busybox:1.36
         command: ['sh', '-c', 'until nc -z vector.supabase.svc.cluster.local 9001; do echo "waiting for supabase-vector..."; sleep 5; done']
       containers:
       - name: postgres
         image: supabase/postgres:15.8.1.060
-        command: ["/bin/bash", "-c"]
+        securityContext:
+          runAsUser: 105
+          runAsGroup: 106
         args:
           - "postgres"
           - "-c"
           - "config_file=/etc/postgresql/postgresql.conf"
+          - "-c"
+          - "data_directory=/var/lib/postgresql/data/pgdata"
           - "-c"
           - "log_min_messages=fatal"
         env:
@@ -273,7 +297,9 @@ spec:
         volumeMounts:
         - name: db-data
           mountPath: /var/lib/postgresql/data
-        
+        - name: run-postgresql
+          mountPath: /var/run/postgresql
+
         # --- INIT SCRIPTS (98-99) ---
         - name: db-init-vol
           mountPath: /docker-entrypoint-initdb.d/init-scripts/00-_supabase.sql
@@ -318,6 +344,8 @@ spec:
           subPath: flash_ppt.sql
 
       volumes:
+      - name: run-postgresql
+        emptyDir: {}
       - name: db-init-vol
         configMap:
           name: postgres-init-scripts
@@ -329,7 +357,7 @@ spec:
       name: db-data
     spec:
       accessModes: [ "ReadWriteOnce" ]
-      storageClassName: gp3
+      # storageClassName: gp3
       resources:
         requests:
-          storage: 80Gi
+          storage: 20Gi
