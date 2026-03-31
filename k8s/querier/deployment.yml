@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
       - name: querier
-        image: localhost/querier-service:1.7
+        image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/querier-service:latest
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 8001
@@ -73,17 +73,22 @@ spec:
             secretKeyRef:
               name: querier-secrets
               key: OPENAI_API_KEY
+        - name: TOOLBOX_URL
+          valueFrom:
+            secretKeyRef:
+              name: querier-secrets
+              key: TOOLBOX_URL
         - name: PIP_NO_CACHE_DIR
           value: "1"
         - name: PYTHONUNBUFFERED
           value: "1"
         resources:
           limits:
-            cpu: "2000m"
-            memory: 4Gi
+            cpu: "300m"
+            memory: 320Mi
           requests:
-            cpu: "500m"
-            memory: 2Gi
+            cpu: "50m"
+            memory: 192Mi
         livenessProbe:
           httpGet:
             path: /health
