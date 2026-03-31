@@ -342,6 +342,9 @@ spec:
         - name: app-schemas-vol
           mountPath: /docker-entrypoint-initdb.d/migrations/99-04-flash_ppt.sql
           subPath: flash_ppt.sql
+        - name: app-schemas-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-05-pgrst-reload.sql
+          subPath: pgrst_reload.sql
 
       volumes:
       - name: run-postgresql
@@ -357,7 +360,7 @@ spec:
       name: db-data
     spec:
       accessModes: [ "ReadWriteOnce" ]
-      # storageClassName: gp3
+      storageClassName: gp3
       resources:
         requests:
           storage: 20Gi

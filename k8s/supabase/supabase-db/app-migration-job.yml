@@ -90,6 +90,15 @@ spec:
           run_sql /scripts/app/job_queue.sql
           run_sql /scripts/app/querier.sql
 
+          echo "========== RELOAD POSTGREST SCHEMA CACHE =========="
+          echo "PostgREST caches exposed tables; if this cache is stale, REST returns 404 for new tables."
+          if psql -v ON_ERROR_STOP=1 -c "NOTIFY pgrst, 'reload schema';"; then
+            echo "--- NOTIFY pgrst sent (PostgREST will reload its schema cache)"
+          else
+            echo "--- WARN: NOTIFY failed; restart supabase-rest if /rest/v1/* returns 404"
+          fi
+          echo ""
+
           echo "=========================================="
           if [ "$FAIL" -eq 0 ]; then
             echo "All app migrations completed successfully."

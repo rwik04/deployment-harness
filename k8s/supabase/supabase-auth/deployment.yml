@@ -109,6 +109,11 @@ spec:
             secretKeyRef:
               name: supabase-secrets
               key: ENABLE_EMAIL_AUTOCONFIRM
+        - name: GOTRUE_MAILER_EXTERNAL_HOSTS
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: MAILER_EXTERNAL_HOSTS
         - name: GOTRUE_SAML_ENABLED
           valueFrom:
             secretKeyRef:
@@ -184,8 +189,6 @@ spec:
             secretKeyRef:
               name: supabase-secrets
               key: ENABLE_PHONE_AUTOCONFIRM
-        # Match docker-compose healthcheck (5s timeout). Default K8s probe timeout is 1s and
-        # caused false failures under load (context deadline exceeded) and CrashLoopBackOff.
         readinessProbe:
           httpGet:
             path: /health

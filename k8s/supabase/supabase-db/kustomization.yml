@@ -30,6 +30,7 @@ configMapGenerator:
       - volumes/application_dbs/job_queue.sql
       - volumes/application_dbs/profiles.sql
       - volumes/application_dbs/querier.sql
+      - volumes/application_dbs/pgrst_reload.sql
 
 generatorOptions:
   disableNameSuffixHash: true
