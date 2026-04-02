@@ -9,8 +9,6 @@ variable "services" {
     "deep-research",
     "toolbox-api-gateway",
     "toolbox-data-loader",
-    "toolbox-finaiance-db",
-    "toolbox-metadata-db",
     "toolbox-metadata-generator",
     "toolbox",
   ]
