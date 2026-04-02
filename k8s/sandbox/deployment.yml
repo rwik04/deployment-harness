@@ -19,15 +19,26 @@ spec:
         - name: sandbox
           image: localhost/sandbox-service:latest
           imagePullPolicy: IfNotPresent
-          workingDir: /workspace
-          command:
-            - python
-            - /script/execute.py
+          ports:
+            - containerPort: 9000
+              name: http
+          envFrom:
+            - secretRef:
+                name: sandbox-secrets
           env:
+            - name: HOST
+              value: "0.0.0.0"
+            - name: PORT
+              value: "9000"
+            - name: SANDBOX_TEMP_DIR
+              value: "/root/.sandbox_executions"
             - name: PYTHONUNBUFFERED
               value: "1"
             - name: PIP_NO_CACHE_DIR
               value: "1"
+          volumeMounts:
+            - name: sandbox-workspace
+              mountPath: /root/.sandbox_executions
           resources:
             limits:
               cpu: "1000m"
@@ -35,6 +46,22 @@ spec:
             requests:
               cpu: "100m"
               memory: 512Mi
-          envFrom:
-            - secretRef:
-                name: sandbox-secrets
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 3
+      volumes:
+        - name: sandbox-workspace
+          emptyDir: {}

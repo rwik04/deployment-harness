@@ -33,7 +33,7 @@ spec:
         - name: DEFAULT_LLM_MODEL
           value: "gpt-4o"
         - name: SANDBOX_SERVICE_URL
-          value: "http://sandbox.dash.svc.cluster.local:9000"
+          value: "http://sandbox.sandbox.svc.cluster.local:9000"
         resources:
           requests:
             cpu: 250m

@@ -5,3 +5,4 @@ resources:
   - namespace.yml
   - secret-store.yml
   - deployment.yml
+  - service.yml
