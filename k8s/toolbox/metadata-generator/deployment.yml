@@ -22,7 +22,7 @@ spec:
         command: ['sh', '-c', 'until nc -z metadata-db.toolbox.svc.cluster.local 5434; do echo "waiting for metadata-db..."; sleep 5; done']
       containers:
       - name: metadata-initializer
-        image: localhost/toolbox-metadata_initializer:latest
+        image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/toolbox-metadata-generator:latest
         imagePullPolicy: IfNotPresent
         envFrom:
         - secretRef:

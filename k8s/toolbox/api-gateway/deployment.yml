@@ -19,7 +19,7 @@ spec:
         command: ['sh', '-c', 'until nc -z toolbox.toolbox.svc.cluster.local 5000; do echo "waiting for toolbox..."; sleep 5; done']
       containers:
       - name: api-gateway
-        image: localhost/toolbox-api_gateway:latest
+        image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/toolbox-api-gateway:latest
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 8000
