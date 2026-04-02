@@ -40,6 +40,13 @@ spec:
         ports:
         - containerPort: 5432
           name: postgres
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 1Gi
         volumeMounts:
         - name: langfuse-postgres-data
           mountPath: /var/lib/postgresql/data
@@ -56,6 +63,7 @@ spec:
       name: langfuse-postgres-data
     spec:
       accessModes: [ "ReadWriteOnce" ]
+      storageClassName: gp3
       resources:
         requests:
           storage: 10Gi

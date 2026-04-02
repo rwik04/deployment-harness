@@ -28,17 +28,24 @@ spec:
           value: "http://toolbox:5000"
         - name: TOOLS_CONFIG_PATH
           value: "/config/tools.yaml"
-        - name: INTERNAL_API_KEY
-          valueFrom:
-            secretKeyRef:
-              name: toolbox-secrets
-              key: INTERNAL_API_KEY
+        # - name: INTERNAL_API_KEY
+        #   valueFrom:
+        #     secretKeyRef:
+        #       name: toolbox-secrets
+        #       key: INTERNAL_API_KEY
         - name: RATE_LIMIT_PER_MINUTE
           value: "100"
         - name: CORS_ORIGINS
           value: "*"
         - name: ENABLE_DOCS
           value: "false"
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
         startupProbe:
           httpGet:
             path: /health

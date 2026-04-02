@@ -77,3 +77,10 @@ spec:
             secretKeyRef:
               name: supabase-secrets
               key: JWT_EXPIRY
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi

@@ -113,25 +113,32 @@ spec:
           value: "true"
         - name: IMGPROXY_URL
           value: "http://imgproxy:5001"
+        resources:
+          requests:
+            cpu: 50m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
         startupProbe:
           httpGet:
             path: /status
             port: 5000
           initialDelaySeconds: 5
           periodSeconds: 5
-          timeoutSeconds: 5
+          timeoutSeconds: 10
           failureThreshold: 24
         readinessProbe:
           httpGet:
             path: /status
             port: 5000
           periodSeconds: 5
-          timeoutSeconds: 5
+          timeoutSeconds: 10
           failureThreshold: 3
         livenessProbe:
           httpGet:
             path: /status
             port: 5000
           periodSeconds: 10
-          timeoutSeconds: 5
-          failureThreshold: 3
+          timeoutSeconds: 10
+          failureThreshold: 5

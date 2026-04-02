@@ -64,6 +64,13 @@ spec:
         - containerPort: 25
         - containerPort: 587
         - containerPort: 465
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 200m
+            memory: 256Mi
         livenessProbe:
           exec:
             command: ["postfix", "status"]
@@ -96,6 +103,7 @@ spec:
       name: postfix-data
     spec:
       accessModes: [ "ReadWriteOnce" ]
+      storageClassName: gp3
       resources:
         requests:
           storage: 2Gi
@@ -104,6 +112,7 @@ spec:
       namespace: smtp
     spec:
       accessModes: ["ReadWriteOnce"]
+      storageClassName: gp3
       resources:
         requests:
           storage: 5Gi

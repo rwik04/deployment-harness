@@ -63,3 +63,13 @@ GRANT ALL ON SCHEMA auth TO supabase_auth_admin;
 GRANT ALL ON ALL TABLES IN SCHEMA auth TO supabase_auth_admin;
 GRANT ALL ON ALL SEQUENCES IN SCHEMA auth TO supabase_auth_admin;
 GRANT ALL ON ALL FUNCTIONS IN SCHEMA auth TO supabase_auth_admin;
+
+-- supabase_storage_admin needs to SET ROLE to these roles for RLS context
+GRANT anon TO supabase_storage_admin;
+GRANT authenticated TO supabase_storage_admin;
+GRANT service_role TO supabase_storage_admin;
+
+-- supabase_auth_admin needs the same role memberships
+GRANT anon TO supabase_auth_admin;
+GRANT authenticated TO supabase_auth_admin;
+GRANT service_role TO supabase_auth_admin;

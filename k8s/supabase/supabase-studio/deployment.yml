@@ -90,6 +90,13 @@ spec:
           value: "true"
         - name: NEXT_ANALYTICS_BACKEND_PROVIDER
           value: "postgres"
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
         readinessProbe:
           tcpSocket:
             port: 3000

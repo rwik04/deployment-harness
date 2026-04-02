@@ -294,6 +294,13 @@ spec:
             secretKeyRef:
               name: supabase-secrets
               key: GOTRUE_SAML_ATTRIBUTE_MAPPING
+        resources:
+          requests:
+            cpu: 250m
+            memory: 512Mi
+          limits:
+            cpu: "1"
+            memory: 2Gi
         volumeMounts:
         - name: db-data
           mountPath: /var/lib/postgresql/data

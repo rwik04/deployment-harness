@@ -27,6 +27,13 @@ spec:
         envFrom:
         - secretRef:
             name: toolbox-secrets
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
         volumeMounts:
         - name: toolbox-config
           mountPath: /config/tools.yaml

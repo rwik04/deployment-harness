@@ -50,6 +50,13 @@ spec:
           name: http
         - containerPort: 9000
           name: native
+        resources:
+          requests:
+            cpu: 250m
+            memory: 512Mi
+          limits:
+            cpu: "1"
+            memory: 1Gi
         volumeMounts:
         - name: langfuse-clickhouse-data
           mountPath: /var/lib/clickhouse
@@ -88,6 +95,7 @@ spec:
       name: langfuse-clickhouse-data
     spec:
       accessModes: [ "ReadWriteOnce" ]
+      storageClassName: gp3
       resources:
         requests:
           storage: 10Gi
@@ -95,6 +103,7 @@ spec:
       name: langfuse-clickhouse-logs
     spec:
       accessModes: [ "ReadWriteOnce" ]
+      storageClassName: gp3
       resources:
         requests:
           storage: 1Gi

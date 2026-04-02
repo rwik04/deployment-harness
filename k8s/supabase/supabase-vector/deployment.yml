@@ -30,6 +30,13 @@ spec:
             secretKeyRef:
               name: supabase-secrets
               key: LOGFLARE_PUBLIC_ACCESS_TOKEN
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 1000m
+            memory: 1Gi
         readinessProbe:
           httpGet:
             path: /health

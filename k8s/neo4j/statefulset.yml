@@ -20,6 +20,13 @@ spec:
         env:
         - name: NEO4J_server_config_strict__validation_enabled
           value: "false"
+        resources:
+          requests:
+            cpu: 500m
+            memory: 1Gi
+          limits:
+            cpu: "2"
+            memory: 4Gi
         volumeMounts:
         - name: neo4j-data
           mountPath: /data
@@ -31,7 +38,7 @@ spec:
       name: neo4j-data
     spec:
       accessModes: [ "ReadWriteOnce" ]
-      storageClassName: "standard" 
+      storageClassName: "gp3" 
       resources:
         requests:
           storage: 10Gi # TODO: Adjust this to the actual size of the data
@@ -39,7 +46,7 @@ spec:
       name: neo4j-logs
     spec:
       accessModes: [ "ReadWriteOnce" ]
-      storageClassName: "standard"
+      storageClassName: "gp3"
       resources:
         requests:
           storage: 10Gi
