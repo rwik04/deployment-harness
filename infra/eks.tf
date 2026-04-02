@@ -2,12 +2,12 @@ module "eks" {
   source  = "terraform-aws-modules/eks/aws"
   version = "~> 21.0"
 
-  name    = "finaiance-cluster"
+  name               = "finaiance-cluster"
   kubernetes_version = "1.34"
 
-  enable_irsa = true
+  enable_irsa                              = true
   enable_cluster_creator_admin_permissions = true
-  
+
   # Permission to get IP addresses from the VPC
   node_iam_role_additional_policies = {
     AmazonEKS_CNI_Policy = "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy"
@@ -16,7 +16,7 @@ module "eks" {
   vpc_id     = module.vpc.vpc_id
   subnet_ids = module.vpc.private_subnets
 
-  endpoint_public_access = true
+  endpoint_public_access  = true
   endpoint_private_access = true
 
   node_security_group_tags = {
@@ -25,11 +25,12 @@ module "eks" {
 
   eks_managed_node_groups = {
     spot_nodes = {
-      instance_types    = ["t3.micro"]
+      ami_type          = "AL2023_ARM_64_STANDARD"
+      instance_types    = ["m7g.xlarge"]
       capacity_type     = "SPOT"
       iam_role_arn      = aws_iam_role.eks_nodes.arn
       max_pods_per_node = 110
-      
+
       min_size     = 1
       max_size     = 1
       desired_size = 1
@@ -41,14 +42,15 @@ module "eks" {
     }
 
     on_demand_nodes = {
-      instance_types    = ["t3.micro"]
+      ami_type          = "AL2023_ARM_64_STANDARD"
+      instance_types    = ["m7g.xlarge"]
       capacity_type     = "ON_DEMAND"
       iam_role_arn      = aws_iam_role.eks_nodes.arn
       max_pods_per_node = 110
 
       min_size     = 1
-      max_size     = 3
-      desired_size = 3
+      max_size     = 1
+      desired_size = 1
       labels = {
         compute_type = "ec2"
       }
@@ -58,24 +60,24 @@ module "eks" {
 
   addons = {
     vpc-cni = {
-        most_recent = true
-        before_compute = true
-        configuration_values = jsonencode({
-          env = {
-            ENABLE_PREFIX_DELEGATION = "true"
-            WARM_PREFIX_TARGET       = "1"
-          }
-        })
+      most_recent    = true
+      before_compute = true
+      configuration_values = jsonencode({
+        env = {
+          ENABLE_PREFIX_DELEGATION = "true"
+          WARM_PREFIX_TARGET       = "1"
+        }
+      })
     }
     aws-ebs-csi-driver = {
-        most_recent = true
-        service_account_role_arn = module.ebs_csi_irsa_role.iam_role_arn
+      most_recent              = true
+      service_account_role_arn = module.ebs_csi_irsa_role.iam_role_arn
     }
     kube-proxy = {
-        most_recent = true
+      most_recent = true
     }
     coredns = {
-        most_recent = true
+      most_recent = true
     }
   }
 }
@@ -85,7 +87,7 @@ module "ebs_csi_irsa_role" {
   version = "~> 5.0"
 
   role_name             = "ebs-csi-role-${module.eks.cluster_name}"
-  attach_ebs_csi_policy = true 
+  attach_ebs_csi_policy = true
 
   oidc_providers = {
     main = {
