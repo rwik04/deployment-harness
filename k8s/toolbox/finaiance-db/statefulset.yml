@@ -35,6 +35,8 @@ spec:
             secretKeyRef:
               name: toolbox-secrets 
               key: POSTGRES_DB_NAME
+        - name: PGDATA
+          value: /var/lib/postgresql/data/pgdata
         ports:
         - containerPort: 5432
           name: postgres

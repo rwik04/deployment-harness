@@ -6,6 +6,8 @@ sources:
     database: ${DB_NAME}
     user: ${DB_USER}
     password: ${DB_PASSWORD}
+    queryParams:
+      sslmode: disable
 
   finai_db_2:
     kind: ${DB_2_KIND}
@@ -14,6 +16,8 @@ sources:
     database: ${DB_2_NAME}
     user: ${DB_2_USER}
     password: ${DB_2_PASSWORD}
+    queryParams:
+      sslmode: disable
 
   metadata_db:
     kind: postgres
@@ -22,6 +26,8 @@ sources:
     database: metadata_db
     user: metadata_user
     password: metadata_pass_123
+    queryParams:
+      sslmode: disable
 
 tools:
   execute_sql_1:
