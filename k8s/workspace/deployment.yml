@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: workspace
-          image: localhost/workspace-editor:latest
+          image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/workspace:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8004
