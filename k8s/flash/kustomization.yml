@@ -6,3 +6,4 @@ resources:
   - secret-store.yml
   - deployment.yml
   - service.yml
+  - pvc.yml

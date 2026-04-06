@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: flash
-          image: localhost/flash-service:latest
+          image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/flash-service:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8007
@@ -60,4 +60,5 @@ spec:
             failureThreshold: 3
       volumes:
         - name: app-data
-          emptyDir: {}
+          persistentVolumeClaim:
+            claimName: flash-app-data
