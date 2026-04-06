@@ -6,4 +6,4 @@ resources:
   - secret-store.yml
   - deployment.yml
   - service.yml
-  - ingress.yml
+  - ingress-alb.yml
