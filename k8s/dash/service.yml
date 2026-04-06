@@ -8,7 +8,7 @@ spec:
     app: dash
   ports:
     - protocol: TCP
-      port: 8004
-      targetPort: 8004
+      port: 8006
+      targetPort: 8006
       name: http
   type: ClusterIP

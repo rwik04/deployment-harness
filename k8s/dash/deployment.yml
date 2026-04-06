@@ -18,9 +18,9 @@ spec:
       containers:
       - name: dash
         image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/dash-service:latest
-        imagePullPolicy: IfNotPresent
+        imagePullPolicy: Always
         ports:
-        - containerPort: 8004
+        - containerPort: 8006
           name: http
         envFrom:
         - secretRef:
@@ -44,7 +44,7 @@ spec:
         livenessProbe:
           httpGet:
             path: /health
-            port: 8004
+            port: 8006
           initialDelaySeconds: 30
           periodSeconds: 15
           timeoutSeconds: 5
@@ -52,7 +52,7 @@ spec:
         readinessProbe:
           httpGet:
             path: /health
-            port: 8004
+            port: 8006
           initialDelaySeconds: 15
           periodSeconds: 10
           timeoutSeconds: 5

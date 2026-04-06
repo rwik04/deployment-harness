@@ -18,7 +18,7 @@ spec:
       containers:
         - name: workspace
           image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/workspace:latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - containerPort: 8004
               name: http
