@@ -17,8 +17,8 @@ spec:
     spec:
       containers:
         - name: sandbox
-          image: localhost/sandbox-service:latest
-          imagePullPolicy: IfNotPresent
+          image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/sandbox-service:latest
+          imagePullPolicy: Always
           ports:
             - containerPort: 9000
               name: http

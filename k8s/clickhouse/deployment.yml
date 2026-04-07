@@ -1,3 +1,4 @@
+#Tabix deployment commented out - no multi-arch (arm64) image available
 apiVersion: apps/v1
 kind: Deployment
 metadata:

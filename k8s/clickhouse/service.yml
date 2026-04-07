@@ -11,16 +11,16 @@ spec:
     name: http
   - port: 9000
     name: native
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: tabix-service
-  namespace: clickhouse
-spec:
-  selector:
-    app: tabix
-  ports:
-  - port: 80
-    targetPort: 80
-  type: ClusterIP
+# ---
+# apiVersion: v1
+# kind: Service
+# metadata:
+#   name: tabix-service
+#   namespace: clickhouse
+# spec:
+#   selector:
+#     app: tabix
+#   ports:
+#   - port: 80
+#     targetPort: 80
+#   type: ClusterIP

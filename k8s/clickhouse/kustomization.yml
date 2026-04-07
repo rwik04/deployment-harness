@@ -3,5 +3,7 @@ kind: Kustomization
 
 resources:
   - namespace.yml
-  - deployment.yml
+  # - deployment.yml
+  - statefulset.yml
   - service.yml
+  - ingress-alb.yml
