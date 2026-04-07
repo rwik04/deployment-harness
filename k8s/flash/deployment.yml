@@ -32,7 +32,7 @@ spec:
             - name: APP_DATA_DIRECTORY
               value: "/app_data"
             - name: TEMP_DIRECTORY
-              value: "/tmp/flash"
+              value: "/app_data/tmp"
           envFrom:
             - secretRef:
                 name: flash-secrets
@@ -44,8 +44,8 @@ spec:
               cpu: 250m
               memory: 512Mi
             limits:
-              cpu: "2"
-              memory: 2Gi
+              cpu: "1"
+              memory: 1Gi
           livenessProbe:
             httpGet:
               path: /health
