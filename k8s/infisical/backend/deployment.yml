@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: infisical-backend
+  namespace: infisical
+  labels:
+    app: infisical-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: infisical-backend
+  template:
+    metadata:
+      labels:
+        app: infisical-backend
+    spec:
+      containers:
+      - name: infisical-backend
+        image: infisical/infisical:latest-postgres
+        envFrom:
+          - secretRef:
+              name: infisical-secrets
+        env:
+        - name: NODE_ENV
+          value: "production"
+        - name: HOST
+          value: "0.0.0.0"
+        - name: OTEL_TELEMETRY_COLLECTION_ENABLED
+          value: "false"
+        - name: ENABLE_MSSQL_SECRET_ROTATION_ENCRYPT
+          value: "true"
+        - name: KUBERNETES_AUTO_FETCH_SERVICE_ACCOUNT_TOKEN
+          value: "false"
+        ports:
+        - containerPort: 8080
+          name: http
+        resources:
+          requests:
+            cpu: 200m
+            memory: 512Mi
+          limits:
+            cpu: "1"
+            memory: 1Gi
+        readinessProbe:
+          httpGet:
+            path: /api/status
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /api/status
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 15
+          timeoutSeconds: 5

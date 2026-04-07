@@ -4,3 +4,7 @@ kind: Kustomization
 resources:
   - namespace.yml
   - auth-secret.yml
+  - infisical-secrets.yml
+  - postgres/
+  - backend/
+  - ingress-alb.yml
