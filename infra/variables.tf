@@ -9,6 +9,8 @@ variable "services" {
     "deep-research",
     "dash-service",
     "flash-service",
+    "sandbox-service",
+    "enterprise-retreival",
     "workspace",
     "toolbox-api-gateway",
     "toolbox-data-loader",
