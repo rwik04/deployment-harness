@@ -77,21 +77,21 @@ spec:
           value: "multibackend=true"
         resources:
           requests:
-            cpu: 50m
-            memory: 128Mi
+            cpu: 100m
+            memory: 256Mi
           limits:
             cpu: 500m
-            memory: 512Mi
+            memory: 1Gi
         readinessProbe:
           httpGet:
             path: /health
             port: 4000
-          initialDelaySeconds: 15
-          periodSeconds: 5
+          initialDelaySeconds: 30
+          periodSeconds: 10
         livenessProbe:
           httpGet:
             path: /health
             port: 4000
-          initialDelaySeconds: 15
-          periodSeconds: 5
+          initialDelaySeconds: 60
+          periodSeconds: 10
           failureThreshold: 10

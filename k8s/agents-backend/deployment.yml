@@ -18,7 +18,7 @@ spec:
       containers:
         - name: agents-backend
           image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/agents-backend:latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - containerPort: 8000
               name: http
