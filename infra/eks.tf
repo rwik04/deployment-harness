@@ -30,6 +30,7 @@ module "eks" {
       capacity_type     = "SPOT"
       iam_role_arn      = aws_iam_role.eks_nodes.arn
       max_pods_per_node = 110
+      disk_size         = 40
 
       min_size     = 1
       max_size     = 1
@@ -47,6 +48,7 @@ module "eks" {
       capacity_type     = "ON_DEMAND"
       iam_role_arn      = aws_iam_role.eks_nodes.arn
       max_pods_per_node = 110
+      disk_size         = 40
 
       min_size     = 1
       max_size     = 1

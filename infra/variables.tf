@@ -9,6 +9,8 @@ variable "services" {
     "deep-research",
     "dash-service",
     "flash-service",
+    "forecastor-service",
+    "forecastor-agent",
     "sandbox-service",
     "enterprise-retreival",
     "workspace",
