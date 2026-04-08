@@ -24,23 +24,26 @@ module "eks" {
   }
 
   eks_managed_node_groups = {
-    spot_nodes = {
-      ami_type          = "AL2023_ARM_64_STANDARD"
-      instance_types    = ["m7g.xlarge"]
-      capacity_type     = "SPOT"
-      iam_role_arn      = aws_iam_role.eks_nodes.arn
-      max_pods_per_node = 110
-      disk_size         = 40
 
-      min_size     = 1
-      max_size     = 1
-      desired_size = 1
-      labels = {
-        compute_type = "ec2"
-      }
+    # COMMENTED OUT FOR NOW AS THE USAGE IS TOO LOW
+    # spot_nodes = {
+    #   ami_type          = "AL2023_ARM_64_STANDARD"
+    #   instance_types    = ["m7g.xlarge"]
+    #   capacity_type     = "SPOT"
+    #   iam_role_arn      = aws_iam_role.eks_nodes.arn
+    #   max_pods_per_node = 110
+    #   disk_size         = 40
+    #   subnet_ids        = [module.vpc.private_subnets[0]] # us-east-1a
 
-      attach_cluster_primary_security_group = true
-    }
+    #   min_size     = 1
+    #   max_size     = 1
+    #   desired_size = 1
+    #   labels = {
+    #     compute_type = "ec2"
+    #   }
+
+    #   attach_cluster_primary_security_group = true
+    # }
 
     on_demand_nodes = {
       ami_type          = "AL2023_ARM_64_STANDARD"
@@ -49,6 +52,7 @@ module "eks" {
       iam_role_arn      = aws_iam_role.eks_nodes.arn
       max_pods_per_node = 110
       disk_size         = 40
+      subnet_ids        = [module.vpc.private_subnets[1]] # us-east-1b
 
       min_size     = 1
       max_size     = 1
