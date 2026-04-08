@@ -73,6 +73,11 @@ spec:
           value: "postgresql://supabase_admin:$(DB_PASSWORD)@$(DB_HOSTNAME):$(DB_PORT)/_supabase"
         - name: POSTGRES_BACKEND_SCHEMA
           value: "_analytics"
+        - name: SECRET_KEY_BASE
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: SECRET_KEY_BASE
         - name: LOGFLARE_FEATURE_FLAG_OVERRIDE
           value: "multibackend=true"
         resources:
@@ -82,16 +87,24 @@ spec:
           limits:
             cpu: 500m
             memory: 1Gi
+        startupProbe:
+          httpGet:
+            path: /health
+            port: 4000
+          initialDelaySeconds: 15
+          periodSeconds: 10
+          failureThreshold: 30
+          timeoutSeconds: 5
         readinessProbe:
           httpGet:
             path: /health
             port: 4000
-          initialDelaySeconds: 30
           periodSeconds: 10
+          timeoutSeconds: 5
         livenessProbe:
           httpGet:
             path: /health
             port: 4000
-          initialDelaySeconds: 60
           periodSeconds: 10
-          failureThreshold: 10
+          timeoutSeconds: 5
+          failureThreshold: 6
