@@ -36,7 +36,7 @@ spec:
           value: "http://sandbox.sandbox.svc.cluster.local:9000"
         resources:
           requests:
-            cpu: 250m
+            cpu: 25m
             memory: 512Mi
           limits:
             cpu: "2"
