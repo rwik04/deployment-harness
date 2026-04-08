@@ -7,3 +7,10 @@ resources:
   - statefulset.yml
   - service.yml
   - ingress-alb.yml
+
+configMapGenerator:
+  - name: clickhouse-config
+    namespace: clickhouse
+    files:
+      - langfuse-user.xml=./config/langfuse-user.xml
+      - init-langfuse.sql=./config/init-langfuse.sql

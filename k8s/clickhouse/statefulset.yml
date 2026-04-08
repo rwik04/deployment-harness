@@ -48,11 +48,23 @@ spec:
         - name: clickhouse-data
           mountPath: /tmp
           subPath: tmp
+        - name: clickhouse-config
+          mountPath: /etc/clickhouse-server/users.d/langfuse-user.xml
+          subPath: langfuse-user.xml
+          readOnly: true
+        - name: clickhouse-config
+          mountPath: /docker-entrypoint-initdb.d/init-langfuse.sql
+          subPath: init-langfuse.sql
+          readOnly: true
         livenessProbe:
           exec:
             command: ["clickhouse-client", "--user", "finaiance", "--password", "finai@123", "--query", "SELECT 1"]
           initialDelaySeconds: 30
           periodSeconds: 10
+      volumes:
+      - name: clickhouse-config
+        configMap:
+          name: clickhouse-config
 
   volumeClaimTemplates:
   - metadata:
