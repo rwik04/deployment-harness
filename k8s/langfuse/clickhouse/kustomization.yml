@@ -2,13 +2,4 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
-  - secrets.yml
-  - statefulset.yml
   - service.yml
-
-configMapGenerator:
-  - name: clickhouse-config
-    namespace: langfuse
-    files:
-      - override-profiles.xml=./config/override-profiles.xml  
-      - override-system-logs.xml=./config/override-system-logs.xml

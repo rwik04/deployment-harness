@@ -4,15 +4,5 @@ metadata:
   name: langfuse-clickhouse
   namespace: langfuse
 spec:
-  selector:
-    app: langfuse-clickhouse
-  ports:
-    - name: http
-      protocol: TCP
-      port: 8123
-      targetPort: 8123
-    - name: native
-      protocol: TCP
-      port: 9000
-      targetPort: 9000
-  type: ClusterIP
+  type: ExternalName
+  externalName: clickhouse-service.clickhouse.svc.cluster.local
