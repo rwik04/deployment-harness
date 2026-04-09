@@ -35,6 +35,26 @@ spec:
           mountPath: /var/lib/postgresql/data
         - name: run-postgresql
           mountPath: /var/run/postgresql
+      - name: seed-pg-custom-config
+        image: supabase/postgres:15.8.1.060
+        command:
+        - sh
+        - -c
+        - |
+          # Seed /etc/postgresql-custom defaults into the persistent volume
+          # on first run so pgsodium root key persists across pod restarts
+          TARGET=/mnt/postgresql-custom
+          if [ -z "$(ls -A $TARGET 2>/dev/null)" ]; then
+            echo "Seeding /etc/postgresql-custom defaults into persistent volume"
+            cp -a /etc/postgresql-custom/. "$TARGET/"
+          else
+            echo "/etc/postgresql-custom already populated — skipping"
+          fi
+          chown -R 105:106 "$TARGET"
+        volumeMounts:
+        - name: db-data
+          mountPath: /mnt/postgresql-custom
+          subPath: postgresql-custom
       - name: wait-for-vector
         image: busybox:1.36
         command: ['sh', '-c', 'until nc -z vector.supabase.svc.cluster.local 9001; do echo "waiting for supabase-vector..."; sleep 5; done']
@@ -304,6 +324,9 @@ spec:
         volumeMounts:
         - name: db-data
           mountPath: /var/lib/postgresql/data
+        - name: db-data
+          mountPath: /etc/postgresql-custom
+          subPath: postgresql-custom
         - name: run-postgresql
           mountPath: /var/run/postgresql
 
