@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: modeler-service
+  namespace: modeler
+spec:
+  selector:
+    app: modeler
+  ports:
+    - protocol: TCP
+      port: 8010
+      targetPort: 8010
+      name: http
+  type: ClusterIP

@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: modeler
+  namespace: modeler
+  labels:
+    app: modeler
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: modeler
+  template:
+    metadata:
+      labels:
+        app: modeler
+    spec:
+      containers:
+      - name: modeler
+        image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/modeler-service:1.0.0
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8010
+          name: http
+        envFrom:
+          - secretRef:
+              name: modeler-secrets
+        env:
+        - name: DEFAULT_LLM_MODEL
+          value: "gpt-4o"
+        - name: DATA_DIR
+          value: "/tmp/modeler_data"
+        - name: PYTHONUNBUFFERED
+          value: "1"
+        volumeMounts:
+        - name: modeler-data
+          mountPath: /tmp/modeler_data
+        resources:
+          requests:
+            cpu: "50m"
+            memory: 192Mi
+          limits:
+            cpu: "300m"
+            memory: 320Mi
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8010
+          initialDelaySeconds: 30
+          periodSeconds: 15
+          timeoutSeconds: 5
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8010
+          initialDelaySeconds: 15
+          periodSeconds: 10
+          timeoutSeconds: 3
+      volumes:
+      - name: modeler-data
+        emptyDir: {}
