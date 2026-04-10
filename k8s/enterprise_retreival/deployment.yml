@@ -160,10 +160,10 @@ spec:
         resources:
           limits:
             cpu: "2000m"
-            memory: 4Gi
+            memory: 1.5Gi
           requests:
             cpu: "25m"
-            memory: 2Gi
+            memory: 600Mi
         livenessProbe:
           httpGet:
             path: /health

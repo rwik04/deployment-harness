@@ -9,6 +9,7 @@
       <quota>default</quota>
       <allow_databases>
         <database>langfuse</database>
+        <database>default</database>
       </allow_databases>
     </langfuse>
   </users>
