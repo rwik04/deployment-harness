@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forecastor-agent
+  namespace: forecastor
+  labels:
+    app: forecastor-agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: forecastor-agent
+  template:
+    metadata:
+      labels:
+        app: forecastor-agent
+    spec:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: forecastor-agent
+          image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/forecastor-agent:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8008
+              name: http
+          envFrom:
+            - secretRef:
+                name: forecastor-agent-secrets
+          volumeMounts:
+            - name: agent-data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 50m
+              memory: 200Mi
+            limits:
+              cpu: 300m
+              memory: 512Mi
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8008
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8008
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+      volumes:
+        - name: agent-data
+          emptyDir: {}
