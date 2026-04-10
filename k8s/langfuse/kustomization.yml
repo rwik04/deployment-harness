@@ -3,7 +3,7 @@ kind: Kustomization
 
 resources:
   - namespace.yml
-  - secrets.yml
+  - secret-store.yml
   - postgres/
   - clickhouse/
   - langfuse-web/

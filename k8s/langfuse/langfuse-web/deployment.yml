@@ -65,23 +65,29 @@ spec:
             name: langfuse-secrets
         resources:
           requests:
-            cpu: 50m
-            memory: 128Mi
-          limits:
             cpu: 500m
-            memory: 512Mi
+            memory: 500Mi
+          limits:
+            cpu: "1"
+            memory: 1Gi
+        startupProbe:
+          httpGet:
+            path: /api/public/health
+            port: 3000
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 30
         readinessProbe:
           httpGet:
             path: /api/public/health
             port: 3000
-          initialDelaySeconds: 15
           periodSeconds: 10
           timeoutSeconds: 5
-          failureThreshold: 5
+          failureThreshold: 3
         livenessProbe:
           httpGet:
             path: /api/public/health
             port: 3000
-          initialDelaySeconds: 15
           periodSeconds: 10
+          timeoutSeconds: 5
           failureThreshold: 3
