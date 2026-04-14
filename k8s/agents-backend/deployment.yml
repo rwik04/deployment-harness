@@ -15,6 +15,7 @@ spec:
       labels:
         app: agents-backend
     spec:
+      terminationGracePeriodSeconds: 45
       containers:
         - name: agents-backend
           image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/agents-backend:1.0
