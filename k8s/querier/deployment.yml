@@ -84,8 +84,8 @@ spec:
           value: "1"
         resources:
           limits:
-            cpu: "300m"
-            memory: 320Mi
+            cpu: "500m"
+            memory: 512Mi
           requests:
             cpu: "50m"
             memory: 192Mi
