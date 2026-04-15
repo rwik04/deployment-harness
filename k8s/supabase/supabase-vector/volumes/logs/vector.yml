@@ -6,6 +6,7 @@ sources:
   kubernetes_host:
     type: kubernetes_logs
     self_node_name: "${VECTOR_SELF_NODE_NAME}"
+    extra_namespace_label_selector: "kubernetes.io/metadata.name=supabase"
     extra_label_selector: "app!=supabase-vector"
 
 transforms:

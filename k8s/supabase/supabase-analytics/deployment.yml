@@ -80,13 +80,15 @@ spec:
               key: SECRET_KEY_BASE
         - name: LOGFLARE_FEATURE_FLAG_OVERRIDE
           value: "multibackend=true"
+        - name: ERL_FLAGS
+          value: "+MBas aobf +MBlmbcs 512"
         resources:
           requests:
-            cpu: 50m
-            memory: 512Mi
+            cpu: 100m
+            memory: 256Mi
           limits:
-            cpu: "1"
-            memory: 3Gi
+            cpu: 500m
+            memory: 1Gi
         startupProbe:
           tcpSocket:
             port: 4000
