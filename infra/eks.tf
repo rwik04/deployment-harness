@@ -62,11 +62,52 @@ module "eks" {
       }
       attach_cluster_primary_security_group = true
     }
+
+    # gpu_nodes = {
+    #   ami_type = "AL2023_x86_64_NVIDIA"
+    #   instance_types = ["g6e.xlarge"]
+    #   capacity_type = "ON_DEMAND"
+    #   iam_role_arn      = aws_iam_role.eks_nodes.arn
+    #   max_pods_per_node = 110
+    #   disk_size         = 40
+    #   subnet_ids        = [module.vpc.private_subnets[0]] # us-east-1a
+
+    #   min_size = 1
+    #   max_size = 1
+    #   desired_size = 1
+    #   labels = {
+    #     "workload-type" = "gpu-optimized"
+    #     "nvidia.com/gpu" = "true"
+    #   }
+    #   attach_cluster_primary_security_group = true
+
+    #   taints = {
+    #     dedicated = {
+    #       key = "dedicated"
+    #       value = "gpu-workload"
+    #       effect = "NO_SCHEDULE"
+    #     }
+    #   }
+
+    #   block_device_mappings = {
+    #     xvda = {
+    #       device_name = "/dev/xvda"
+    #       ebs = {
+    #         volume_size           = 40
+    #         volume_type           = "gp3"
+    #         iops                  = 3000
+    #         throughput            = 150
+    #         encrypted             = true
+    #         delete_on_termination = true
+    #       }
+    #     }
+    #   }
+    # }
   }
 
   addons = {
     vpc-cni = {
-      most_recent    = true
+      most_recent    = false
       before_compute = true
       configuration_values = jsonencode({
         env = {
@@ -76,14 +117,14 @@ module "eks" {
       })
     }
     aws-ebs-csi-driver = {
-      most_recent              = true
+      most_recent              = false
       service_account_role_arn = module.ebs_csi_irsa_role.iam_role_arn
     }
     kube-proxy = {
-      most_recent = true
+      most_recent = false
     }
     coredns = {
-      most_recent = true
+      most_recent = false
     }
   }
 }
