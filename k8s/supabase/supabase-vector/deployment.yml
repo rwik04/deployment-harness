@@ -32,7 +32,7 @@ spec:
               key: LOGFLARE_PUBLIC_ACCESS_TOKEN
         resources:
           requests:
-            cpu: 100m
+            cpu: 5m
             memory: 256Mi
           limits:
             cpu: 1000m

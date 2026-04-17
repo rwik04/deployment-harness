@@ -115,7 +115,7 @@ spec:
           value: "http://imgproxy:5001"
         resources:
           requests:
-            cpu: 50m
+            cpu: 10m
             memory: 256Mi
           limits:
             cpu: 500m

@@ -41,7 +41,7 @@ spec:
               mountPath: /app_data
           resources:
             requests:
-              cpu: 250m
+              cpu: 10m
               memory: 512Mi
             limits:
               cpu: "1"
