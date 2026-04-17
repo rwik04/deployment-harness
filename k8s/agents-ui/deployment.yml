@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: agents-ui
-          image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/agents-ui:1.0.5
+          image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/agents-ui:1.0.8
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
