@@ -19,5 +19,8 @@ variable "services" {
     "toolbox-data-loader",
     "toolbox-metadata-generator",
     "toolbox",
+    "models-ocr",
+    "models-reranker",
+    "models-stt"
   ]
 }
