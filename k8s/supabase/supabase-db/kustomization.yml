@@ -22,15 +22,20 @@ configMapGenerator:
   - name: postgres-app-schemas
     namespace: supabase
     files:
-      - volumes/application_dbs/dash.sql
-      - volumes/application_dbs/deep_search.sql
+      - volumes/application_dbs/01-profiles.sql
+      - volumes/application_dbs/02-files.sql
+      - volumes/application_dbs/03-deep_search.sql
+      - volumes/application_dbs/04-dash.sql
+      - volumes/application_dbs/05-flash_ppt.sql
+      - volumes/application_dbs/06-job_queue.sql
+      - volumes/application_dbs/07-querier.sql
+      - volumes/application_dbs/08-workspace_projects.sql
+      - volumes/application_dbs/09-clario.sql
+      - volumes/application_dbs/10-forecastor.sql
+      - volumes/application_dbs/11-modeler.sql
+      - volumes/application_dbs/12-narrator.sql
+      - volumes/application_dbs/99-pgrst_reload.sql
       - volumes/application_dbs/extensions.sql
-      - volumes/application_dbs/files.sql
-      - volumes/application_dbs/flash_ppt.sql
-      - volumes/application_dbs/job_queue.sql
-      - volumes/application_dbs/profiles.sql
-      - volumes/application_dbs/querier.sql
-      - volumes/application_dbs/pgrst_reload.sql
 
 generatorOptions:
   disableNameSuffixHash: true

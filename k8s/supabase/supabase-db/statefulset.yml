@@ -358,23 +358,44 @@ spec:
           mountPath: /docker-entrypoint-initdb.d/migrations/99-pooler.sql
           subPath: pooler.sql
         - name: app-schemas-vol
-          mountPath: /docker-entrypoint-initdb.d/migrations/99-00-profiles.sql
-          subPath: profiles.sql
-        - name: app-schemas-vol
-          mountPath: /docker-entrypoint-initdb.d/migrations/99-01-deep_search.sql
-          subPath: deep_search.sql
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-01-profiles.sql
+          subPath: 01-profiles.sql
         - name: app-schemas-vol
           mountPath: /docker-entrypoint-initdb.d/migrations/99-02-files.sql
-          subPath: files.sql
+          subPath: 02-files.sql
         - name: app-schemas-vol
-          mountPath: /docker-entrypoint-initdb.d/migrations/99-03-dash.sql
-          subPath: dash.sql
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-03-deep_search.sql
+          subPath: 03-deep_search.sql
         - name: app-schemas-vol
-          mountPath: /docker-entrypoint-initdb.d/migrations/99-04-flash_ppt.sql
-          subPath: flash_ppt.sql
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-04-dash.sql
+          subPath: 04-dash.sql
         - name: app-schemas-vol
-          mountPath: /docker-entrypoint-initdb.d/migrations/99-05-pgrst-reload.sql
-          subPath: pgrst_reload.sql
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-05-flash_ppt.sql
+          subPath: 05-flash_ppt.sql
+        - name: app-schemas-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-06-job_queue.sql
+          subPath: 06-job_queue.sql
+        - name: app-schemas-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-07-querier.sql
+          subPath: 07-querier.sql
+        - name: app-schemas-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-08-workspace_projects.sql
+          subPath: 08-workspace_projects.sql
+        - name: app-schemas-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-09-clario.sql
+          subPath: 09-clario.sql
+        - name: app-schemas-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-10-forecastor.sql
+          subPath: 10-forecastor.sql
+        - name: app-schemas-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-11-modeler.sql
+          subPath: 11-modeler.sql
+        - name: app-schemas-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-12-narrator.sql
+          subPath: 12-narrator.sql
+        - name: app-schemas-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-99-pgrst-reload.sql
+          subPath: 99-pgrst_reload.sql
 
       volumes:
       - name: run-postgresql

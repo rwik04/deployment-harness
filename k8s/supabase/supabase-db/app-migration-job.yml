@@ -79,16 +79,23 @@ spec:
           }
 
           echo "========== APP SCHEMA MIGRATIONS =========="
-          # Order matters: profiles.sql creates helper functions (get_user_id, get_user_role)
-          # that all other schemas depend on. files.sql creates user_files table that
-          # dash.sql references. deep_search/flash_ppt depend on profiles helpers.
-          run_sql /scripts/app/profiles.sql
-          run_sql /scripts/app/files.sql
-          run_sql /scripts/app/deep_search.sql
-          run_sql /scripts/app/dash.sql
-          run_sql /scripts/app/flash_ppt.sql
-          run_sql /scripts/app/job_queue.sql
-          run_sql /scripts/app/querier.sql
+          # Auto-discover every numbered SQL file in /scripts/app and run it
+          # in lexicographic order. New files are picked up automatically as
+          # long as they follow the NN-name.sql (or NN-NN-name.sql) convention.
+          # Ordering rationale encoded in filename prefixes:
+          #   01-profiles.sql    -> creates helper fns (get_user_id, get_user_role)
+          #   02-files.sql       -> user_files table (referenced by 04-dash)
+          #   03-deep_search.sql -> depends on profiles helpers
+          #   04-dash.sql        -> depends on files
+          #   05-flash_ppt.sql   -> depends on profiles helpers
+          #   06-job_queue.sql
+          #   07-querier.sql
+          #   99-pgrst_reload.sql-> NOTIFY pgrst to refresh schema cache (last)
+          # Unnumbered files (e.g. extensions.sql) are intentionally skipped here;
+          # they belong to the init-phase migration-job.
+          for f in $(ls /scripts/app/[0-9]*.sql 2>/dev/null | sort); do
+            run_sql "$f"
+          done
 
           echo "========== RELOAD POSTGREST SCHEMA CACHE =========="
           echo "PostgREST caches exposed tables; if this cache is stale, REST returns 404 for new tables."
