@@ -21,6 +21,8 @@ variable "services" {
     "toolbox",
     "models-ocr",
     "models-reranker",
-    "models-stt"
+    "models-stt",
+    "meridian-api",
+    "meridian-worker",
   ]
 }
