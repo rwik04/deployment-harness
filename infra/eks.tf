@@ -107,7 +107,7 @@ module "eks" {
 
   addons = {
     vpc-cni = {
-      most_recent    = false
+      most_recent    = true
       before_compute = true
       configuration_values = jsonencode({
         env = {
@@ -117,14 +117,14 @@ module "eks" {
       })
     }
     aws-ebs-csi-driver = {
-      most_recent              = false
+      most_recent              = true
       service_account_role_arn = module.ebs_csi_irsa_role.iam_role_arn
     }
     kube-proxy = {
-      most_recent = false
+      most_recent = true
     }
     coredns = {
-      most_recent = false
+      most_recent = true
     }
   }
 }
