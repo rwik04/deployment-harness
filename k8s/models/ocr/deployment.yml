@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ocr
+  namespace: models
+  labels:
+    app: ocr
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ocr
+  template:
+    metadata:
+      labels:
+        app: ocr
+    spec:
+      terminationGracePeriodSeconds: 60
+      tolerations:
+        - key: "dedicated"
+          value: "gpu-workload"
+          operator: "Equal"
+          effect: "NoSchedule"
+
+      nodeSelector:
+        workload-type: gpu-optimized
+
+      containers:
+        - name: ocr
+          image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/models-ocr:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+              name: http
+          env:
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: "all"
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: "compute,utility"
+          envFrom:
+            - secretRef:
+                name: models-secrets
+            - secretRef:
+                name: ocr-secrets
+          volumeMounts:
+            - name: huggingface-cache
+              mountPath: /root/.cache/huggingface
+          resources:
+            requests:
+              cpu: "500m"
+              memory: 16Gi
+              nvidia.com/gpu: "2"
+            limits:
+              cpu: "8"
+              memory: 32Gi
+              nvidia.com/gpu: "2"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 300
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 300
+            periodSeconds: 30
+            timeoutSeconds: 10
+      volumes:
+        - name: huggingface-cache
+          persistentVolumeClaim:
+            claimName: ocr-huggingface-cache

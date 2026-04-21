@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stt
+  namespace: models
+  labels:
+    app: stt
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: stt
+  template:
+    metadata:
+      labels:
+        app: stt
+    spec:
+      terminationGracePeriodSeconds: 45
+      tolerations:
+        - key: "dedicated"
+          value: "gpu-workload"
+          operator: "Equal"
+          effect: "NoSchedule"
+
+      nodeSelector:
+        workload-type: gpu-optimized
+
+      containers:
+        - name: stt
+          image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/models-stt:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+              name: http
+          env:
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: "all"
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: "compute,utility"
+          envFrom:
+            - secretRef:
+                name: models-secrets
+            - secretRef:
+                name: stt-secrets
+          volumeMounts:
+            - name: huggingface-cache
+              mountPath: /root/.cache/huggingface
+          resources:
+            requests:
+              cpu: "250m"
+              memory: 4Gi
+              nvidia.com/gpu: "1"
+            limits:
+              cpu: "4"
+              memory: 8Gi
+              nvidia.com/gpu: "1"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 600
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 600
+            periodSeconds: 30
+            timeoutSeconds: 10
+      volumes:
+        - name: huggingface-cache
+          persistentVolumeClaim:
+            claimName: stt-huggingface-cache

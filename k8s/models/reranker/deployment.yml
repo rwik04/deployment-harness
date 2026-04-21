@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reranker
+  namespace: models
+  labels:
+    app: reranker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: reranker
+  template:
+    metadata:
+      labels:
+        app: reranker
+    spec:
+      terminationGracePeriodSeconds: 45
+      tolerations:
+        - key: "dedicated"
+          value: "gpu-workload"
+          operator: "Equal"
+          effect: "NoSchedule"
+
+      nodeSelector:
+        workload-type: gpu-optimized
+      
+      containers:
+        - name: reranker
+          image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/models-reranker:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8787
+              name: http
+          env:
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: "all"
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: "compute,utility"
+          envFrom:
+            - secretRef:
+                name: models-secrets
+            - secretRef:
+                name: reranker-secrets
+          resources:
+            requests:
+              cpu: "250m"
+              memory: 4Gi
+              nvidia.com/gpu: "1"
+            limits:
+              cpu: "4"
+              memory: 8Gi
+              nvidia.com/gpu: "1"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8787
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8787
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 10

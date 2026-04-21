@@ -1,0 +1,89 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: models-ingress-alb
+  namespace: models
+  annotations:
+    alb.ingress.kubernetes.io/group.name: finaiance-public
+    alb.ingress.kubernetes.io/group.order: "50"
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS":443}]'
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:548772673111:certificate/e0dd1708-b101-4d15-bd59-17fb0b3d4b60
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/healthcheck-path: /health
+    alb.ingress.kubernetes.io/healthcheck-interval-seconds: "30"
+    alb.ingress.kubernetes.io/healthcheck-timeout-seconds: "10"
+
+    # Rewrite rule for OCR Service
+    alb.ingress.kubernetes.io/transforms.ocr-service: >
+      [
+        {
+          "type": "url-rewrite",
+          "urlRewriteConfig": {
+            "rewrites": [
+              {
+                "regex": "^\\/ocr\\/deepseek\\/ocr(?:\\/(.*))?$",
+                "replace": "/$1"
+              }
+            ]
+          }
+        }
+      ]
+    # Rewrite rule for Reranker Service
+    alb.ingress.kubernetes.io/transforms.reranker-service: >
+      [
+        {
+          "type": "url-rewrite",
+          "urlRewriteConfig": {
+            "rewrites": [
+              {
+                "regex": "^\\/reranker(?:\\/(.*))?$",
+                "replace": "/$1"
+              }
+            ]
+          }
+        }
+      ]
+    # Rewrite rule for STT Service
+    alb.ingress.kubernetes.io/transforms.stt-service: >
+      [
+        {
+          "type": "url-rewrite",
+          "urlRewriteConfig": {
+            "rewrites": [
+              {
+                "regex": "^\\/stt(?:\\/(.*))?$",
+                "replace": "/$1"
+              }
+            ]
+          }
+        }
+      ]
+spec:
+  ingressClassName: alb
+  rules:
+    - host: models-aws.finaiance.com
+      http:
+        paths:
+          - path: /stt/
+            pathType: Prefix
+            backend:
+              service:
+                name: stt-service
+                port:
+                  number: 8000
+          - path: /reranker/
+            pathType: Prefix
+            backend:
+              service:
+                name: reranker-service
+                port:
+                  number: 8787
+          - path: /ocr/deepseek/
+            pathType: Prefix
+            backend:
+              service:
+                name: ocr-service
+                port:
+                  number: 8000
