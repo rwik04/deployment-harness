@@ -16,3 +16,5 @@ resources:
   - querier/
   - enterprise_retreival/
   - modeler/
+  - models/
+  - nvidia-device-plugin/
