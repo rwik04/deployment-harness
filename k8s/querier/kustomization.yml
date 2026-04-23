@@ -2,12 +2,12 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
-  - namespace.yml
-  - secret-store.yml
-  - deployment.yml
-  - service.yml
+- namespace.yml
+- secret-store.yml
+- deployment.yml
+- service.yml
 
 images:
-  - name: querier-service
-    newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/querier-service
-    newTag: 1.0.0
+- name: querier-service
+  newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/querier-service
+  newTag: sha-f0afe44
