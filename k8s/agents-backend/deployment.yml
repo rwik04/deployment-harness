@@ -6,7 +6,6 @@ metadata:
   labels:
     app: agents-backend
 spec:
-  replicas: 1
   selector:
     matchLabels:
       app: agents-backend
