@@ -6,5 +6,5 @@ resources:
   - secret-store.yml
   # - stt/
   # - reranker/
-  - ocr/
-  - ingress-alb.yml
+  # - ocr/
+  # - ingress-alb.yml
