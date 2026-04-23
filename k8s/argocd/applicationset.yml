@@ -12,7 +12,7 @@ spec:
         repoURL: https://github.com/FinAIance/finaiance-iac
         revision: HEAD
         directories:
-          - path: finaiance-iac/k8s/*
+          - path: k8s/*
 
   template:
     metadata:
