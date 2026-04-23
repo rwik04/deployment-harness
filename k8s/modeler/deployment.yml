@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
       - name: modeler
-        image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/modeler-service:1.0.0
+        image: modeler-service:1.0.0
         imagePullPolicy: Always
         ports:
         - containerPort: 8010

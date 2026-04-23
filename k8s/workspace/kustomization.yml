@@ -7,3 +7,8 @@ resources:
   - deployment.yml
   - service.yml
   - ingress-alb.yml
+
+images:
+  - name: workspace
+    newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/workspace
+    newTag: 1.0.4

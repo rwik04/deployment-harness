@@ -4,3 +4,8 @@ kind: Kustomization
 resources:
   - deployment.yml
   - service.yml
+
+images:
+  - name: toolbox-api-gateway
+    newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/toolbox-api-gateway
+    newTag: latest

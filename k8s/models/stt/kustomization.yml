@@ -6,3 +6,8 @@ resources:
   - pvc.yml
   - deployment.yml
   - service.yml
+
+images:
+  - name: models-stt
+    newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/models-stt
+    newTag: latest

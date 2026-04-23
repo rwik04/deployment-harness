@@ -5,3 +5,8 @@ resources:
   - pvc.yml
   - service.yml
   - deployment.yml
+
+images:
+  - name: toolbox
+    newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/toolbox
+    newTag: latest

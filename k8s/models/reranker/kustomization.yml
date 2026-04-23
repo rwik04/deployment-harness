@@ -5,3 +5,8 @@ resources:
   - secret.yml
   - deployment.yml
   - service.yml
+
+images:
+  - name: models-reranker
+    newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/models-reranker
+    newTag: latest

@@ -27,7 +27,7 @@ spec:
 
       containers:
         - name: stt
-          image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/models-stt:latest
+          image: models-stt:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000

@@ -5,3 +5,8 @@ resources:
   - secret-store.yml
   - deployment.yml
   - service.yml
+
+images:
+  - name: forecastor-agent
+    newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/forecastor-agent
+    newTag: latest

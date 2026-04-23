@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
       - name: dash
-        image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/dash-service:1.0.0
+        image: dash-service:1.0.0
         imagePullPolicy: Always
         ports:
         - containerPort: 8006

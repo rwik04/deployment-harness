@@ -4,6 +4,11 @@ kind: Kustomization
 resources:
   - deployment.yml
 
+images:
+  - name: toolbox-metadata-generator
+    newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/toolbox-metadata-generator
+    newTag: latest
+
 configMapGenerator:
   - name: metadata-initializer-config
     namespace: toolbox

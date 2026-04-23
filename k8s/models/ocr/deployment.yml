@@ -27,7 +27,7 @@ spec:
 
       containers:
         - name: ocr
-          image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/models-ocr:1.0.0
+          image: models-ocr:1.0.0
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000

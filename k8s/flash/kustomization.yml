@@ -7,3 +7,8 @@ resources:
   - pvc.yml
   - deployment.yml
   - service.yml
+
+images:
+  - name: flash-service
+    newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/flash-service
+    newTag: 1.0.0

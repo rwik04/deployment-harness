@@ -22,7 +22,7 @@ spec:
         command: ['sh', '-c', 'until nc -z metadata-db.toolbox.svc.cluster.local 5434; do echo "waiting for metadata-db..."; sleep 5; done']
       containers:
       - name: toolbox
-        image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/toolbox:latest
+        image: toolbox:latest
         args: ["toolbox", "--tools-file", "/config/tools.yaml", "--address", "0.0.0.0", "--ui"]
         ports:
         - containerPort: 5000

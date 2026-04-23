@@ -6,3 +6,8 @@ resources:
   - deployment.yml
   - service.yml
   - agents/
+
+images:
+  - name: forecastor-service
+    newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/forecastor-service
+    newTag: latest

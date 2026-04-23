@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: sandbox
-          image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/sandbox-service:1.0.0
+          image: sandbox-service:1.0.0
           imagePullPolicy: Always
           ports:
             - containerPort: 9000

@@ -12,7 +12,7 @@ spec:
         command: ['sh', '-c', 'until nc -z db1.toolbox.svc.cluster.local 5432; do echo "waiting for finaiance-db..."; sleep 5; done']
       containers:
       - name: data-loader
-        image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/toolbox-data-loader:latest
+        image: toolbox-data-loader:latest
         imagePullPolicy: IfNotPresent
         env:
         - name: POSTGRES_USER

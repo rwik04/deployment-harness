@@ -21,7 +21,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: forecastor-agent
-          image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/forecastor-agent:latest
+          image: forecastor-agent:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 8008

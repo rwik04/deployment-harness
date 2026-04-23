@@ -6,3 +6,8 @@ resources:
   - pvc.yml
   - deployment.yml
   - service.yml
+
+images:
+  - name: models-ocr
+    newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/models-ocr
+    newTag: 1.0.0

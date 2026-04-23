@@ -21,7 +21,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: flash
-          image: 548772673111.dkr.ecr.us-east-1.amazonaws.com/flash-service:1.0.0
+          image: flash-service:1.0.0
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8007
