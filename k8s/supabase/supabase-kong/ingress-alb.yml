@@ -9,7 +9,7 @@ metadata:
     alb.ingress.kubernetes.io/scheme: internet-facing
     alb.ingress.kubernetes.io/target-type: ip
     alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS":443}]'
-    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:548772673111:certificate/f9828e74-f70e-4657-879a-245de14b69af
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:548772673111:certificate/f9828e74-f70e-4657-879a-245de14b69af,arn:aws:acm:us-east-1:548772673111:certificate/88215d99-51b8-4975-925a-a4e49317907d
     alb.ingress.kubernetes.io/ssl-redirect: "443"
     alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=3600
 spec:
@@ -75,6 +75,16 @@ spec:
                 port:
                   number: 8000
           - path: /sso/saml
+            pathType: Prefix
+            backend:
+              service:
+                name: kong
+                port:
+                  number: 8000
+    - host: supabasestudio.finaiance.com
+      http:
+        paths:
+          - path: /
             pathType: Prefix
             backend:
               service:
