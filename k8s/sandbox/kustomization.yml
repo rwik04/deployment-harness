@@ -2,12 +2,12 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
-  - namespace.yml
-  - secret-store.yml
-  - deployment.yml
-  - service.yml
+- namespace.yml
+- secret-store.yml
+- deployment.yml
+- service.yml
 
 images:
-  - name: sandbox-service
-    newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/sandbox-service
-    newTag: 1.0.0
+- name: sandbox-service
+  newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/sandbox-service
+  newTag: sha-788d55f
