@@ -1,0 +1,89 @@
+// Realistic payloads seeded from product usage patterns. Each exporter
+// returns a fresh object on every call so k6 VUs can't accidentally share
+// mutable state.
+
+const RESEARCH_QUERIES = [
+  'Summarize the latest macro risks affecting Brazilian fintech lending in 2026.',
+  'What are the top three drivers of SaaS gross margin compression this quarter?',
+  'Give me a QA-style answer: how does FX volatility flow through our CAC payback?',
+  'Compare Nubank and Inter net-interest-margin trends over the last 4 quarters.',
+  'What regulatory changes in the US CFPB could affect BaaS revenue in 2026?',
+];
+
+const SQL_QUESTIONS = [
+  'What was our total revenue last quarter broken down by product line?',
+  'Show me the top 10 customers by ARR who churned in the last 90 days.',
+  'How many daily active users did we have each week over the last 3 months?',
+  'Which regions had gross margin below 40% in March?',
+  'List all transactions above $50,000 from the last 30 days ordered by amount.',
+];
+
+const MODELER_QUESTIONS = [
+  'Build a 12-month forecast from this dataset and highlight key drivers.',
+  'Derive liquidity, profitability, and leverage ratios and flag anomalies.',
+  'Produce an executive summary with three scenario forecasts.',
+  'Detect seasonality and project next-quarter revenue with confidence bands.',
+];
+
+const PRESENTATION_BRIEFS = [
+  'A 6-slide board deck covering Q1 results, KPIs, risks, and outlook.',
+  'A 5-slide investor update focused on growth, margins, and runway.',
+  'A 7-slide product strategy deck for the next two quarters.',
+  'A 5-slide technical architecture overview of our multi-agent platform.',
+];
+
+function pick(list) {
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+export function deepResearchPayload({ chatId } = {}) {
+  return {
+    query: pick(RESEARCH_QUERIES),
+    chat_id: chatId || null,
+    max_loops: 2,
+    stream: false,
+    qa_mode: true, // faster path: direct answer instead of a full report
+    minimum_effort: true, // caps the loop depth under load
+    extra_effort: false,
+  };
+}
+
+export function querierPayload({ dbName }) {
+  return {
+    query: pick(SQL_QUESTIONS),
+    db_name: dbName,
+    csv_file_ids: [],
+    // Match the UI: the frontend always hits the SSE path. The non-streaming
+    // branch awaits a Supabase write-back that the streaming branch swallows,
+    // so stream:false surfaces server bugs the UI never triggers — i.e. we'd
+    // be load-testing a path real users never take.
+    stream: true,
+  };
+}
+
+export function modelerPayload({ fileIds }) {
+  return {
+    query: pick(MODELER_QUESTIONS),
+    file_ids: fileIds,
+    modeler_config: null,
+  };
+}
+
+// Matches CreatePresentationRequest in flash_schemas.py — the same shape the
+// UI sends from UniversalComposer. The old `/presentations/generate` payload
+// (template/export_as) is deliberately gone; the UI never hits that endpoint.
+export function flashCreatePayload() {
+  const content = pick(PRESENTATION_BRIEFS);
+  return {
+    content,
+    n_slides: 5,
+    language: 'English',
+    title: `k6-flash-${Date.now()}`,
+    tone: 'professional',
+    verbosity: 'standard',
+    instructions: content,
+    include_table_of_contents: false,
+    include_title_slide: true,
+    web_search: false,
+  };
+}
