@@ -61,7 +61,11 @@ CREATE TABLE querier_conversations (
 
   status          text DEFAULT 'running',
   created_at      timestamptz DEFAULT now(),
-  finished_at     timestamptz
+  finished_at     timestamptz,
+  answer          jsonb,
+  
+  CONSTRAINT querier_conversation_status_check
+    CHECK (status IN ('running', 'completed', 'failed'))
 );
 
 CREATE INDEX idx_querier_conversations_chat
