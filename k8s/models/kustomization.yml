@@ -3,8 +3,8 @@ kind: Kustomization
 
 resources:
   - namespace.yml
-  # - secret-store.yml
+  - secret-store.yml
   # - stt/
-  # - reranker/
-  # - ocr/
-  # - ingress-alb.yml
+  - reranker/
+  - ocr/
+  - ingress-alb.yml
