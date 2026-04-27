@@ -6,6 +6,7 @@ resources:
 - secret-store.yml
 - deployment.yml
 - service.yml
+- hpa.yml
 
 images:
 - name: querier-service
