@@ -87,7 +87,7 @@ spec:
             memory: 512Mi
           requests:
             cpu: "10m"
-            memory: 192Mi
+            memory: 256Mi
         livenessProbe:
           httpGet:
             path: /health
