@@ -18,3 +18,4 @@ resources:
   - modeler/
   - models/
   - nvidia-device-plugin/
+  - dcgm-exporter/
