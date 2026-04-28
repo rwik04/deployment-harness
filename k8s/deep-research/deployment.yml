@@ -27,11 +27,6 @@ spec:
             secretKeyRef:
               name: deep-research-secrets
               key: CORS_ALLOW_CREDENTIALS
-        - name: CORS_ALLOW_ORIGINS
-          valueFrom:
-            secretKeyRef:
-              name: deep-research-secrets
-              key: CORS_ALLOW_ORIGINS
         - name: DIGITAL_OCEAN_SSH_KEY
           valueFrom:
             secretKeyRef:
