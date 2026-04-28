@@ -17,7 +17,7 @@ spec:
       containers:
       - name: querier
         image: querier-service:1.0.0
-        imagePullPolicy: Always
+        imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 8001
           name: http
@@ -93,12 +93,14 @@ spec:
             path: /health
             port: 8001
           initialDelaySeconds: 30
-          periodSeconds: 15
-          timeoutSeconds: 5
+          periodSeconds: 35
+          timeoutSeconds: 20
+          failureThreshold: 5
         readinessProbe:
           httpGet:
             path: /health
             port: 8001
           initialDelaySeconds: 15
-          periodSeconds: 10
-          timeoutSeconds: 3
+          periodSeconds: 15
+          timeoutSeconds: 10
+          failureThreshold: 5
