@@ -6,7 +6,6 @@ metadata:
   labels:
     app: deep-research
 spec:
-  replicas: 1
   selector:
     matchLabels:
       app: deep-research
@@ -107,7 +106,7 @@ spec:
         resources:
           limits:
             cpu: "500m"
-            memory: 512Mi
+            memory: 768Mi
           requests:
             cpu: "10m"
             memory: 192Mi
