@@ -22,4 +22,4 @@ spec:
         name: memory
         target:
           type: Utilization
-          averageUtilization: 90
+          averageUtilization: 85
