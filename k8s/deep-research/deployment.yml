@@ -100,7 +100,7 @@ spec:
           value: "1"
         resources:
           limits:
-            cpu: "500m"
+            cpu: "1"
             memory: 768Mi
           requests:
             cpu: "10m"
@@ -110,8 +110,9 @@ spec:
             path: /health
             port: 8003
           initialDelaySeconds: 30
-          periodSeconds: 15
-          timeoutSeconds: 5
+          periodSeconds: 35
+          timeoutSeconds: 20
+          failureThreshold: 5
         readinessProbe:
           httpGet:
             path: /health
