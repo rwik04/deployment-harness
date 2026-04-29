@@ -77,11 +77,26 @@ spec:
             secretKeyRef:
               name: querier-secrets
               key: TOOLBOX_URL
-        - name: REDIS_URL
+        - name: REDIS_HOST
           valueFrom:
             secretKeyRef:
               name: querier-secrets
-              key: REDIS_URL
+              key: REDIS_HOST
+        - name: REDIS_PORT
+          valueFrom:
+            secretKeyRef:
+              name: querier-secrets
+              key: REDIS_PORT
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: querier-secrets
+              key: REDIS_PASSWORD
+        - name: REDIS_SSL
+          valueFrom:
+            secretKeyRef:
+              name: querier-secrets
+              key: REDIS_SSL
         - name: PIP_NO_CACHE_DIR
           value: "1"
         - name: PYTHONUNBUFFERED
