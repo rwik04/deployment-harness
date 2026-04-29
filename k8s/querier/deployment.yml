@@ -77,6 +77,11 @@ spec:
             secretKeyRef:
               name: querier-secrets
               key: TOOLBOX_URL
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: querier-secrets
+              key: REDIS_URL
         - name: PIP_NO_CACHE_DIR
           value: "1"
         - name: PYTHONUNBUFFERED
