@@ -11,4 +11,4 @@ resources:
 images:
 - name: deep-research
   newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/deep-research
-  newTag: debug-1.0.0
+  newTag: sha-088ed9b
