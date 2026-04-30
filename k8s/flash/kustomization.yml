@@ -7,6 +7,7 @@ resources:
 - pvc.yml
 - deployment.yml
 - service.yml
+- hpa.yml
 
 images:
 - name: flash-service
