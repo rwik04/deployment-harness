@@ -17,7 +17,8 @@ k6/
     deepResearch.js        POST /api/deep-research/research
     querier.js             POST /api/querier/chats/{chat_id}/query
     modeler.js             POST /api/modeler/chats/{chat_id}/analyze
-    flash.js               POST /api/flash/presentations/generate
+    flash.js               POST /api/flash/presentations/create + ...
+    forecastor.js          POST /api/forecastor/chats/{chat_id}/forecast
   docker-compose.yml       InfluxDB + Grafana
   grafana/                 Provisioned datasource + dashboard
 ```
@@ -30,6 +31,7 @@ k6/
 | querier       | `POST /api/querier/chats/{chat_id}/query`            | Primary agent entry. Drives SQLofThought → Toolbox (ClickHouse-first, Postgres fallback) → optional sandbox. Stresses the two biggest bottlenecks in the stack (LLM planning + downstream DB). |
 | modeler       | `POST /api/modeler/chats/{chat_id}/analyze`          | Heaviest synchronous agent call: signed-URL resolution for uploaded files, ModelerAgent graph (derive metrics → trend → forecast → recommendations), Supabase persistence, and ClickHouse writer. |
 | flash         | `POST /api/flash/presentations/create` + `GET /api/flash/outlines/stream/{id}` | Mirrors what the UI calls (`UniversalComposer` → `useOutlineStreaming`). Step 1 inserts the presentation row; step 2 is an SSE stream that drives the outline LLM generation and persists the result. The `/presentations/generate` monolith exists but the UI never hits it. Prepare + `presentations/stream` are skipped because they require a hand-curated layout fixture from the workspace TS templates. |
+| forecastor    | `POST /api/forecastor/chats/{chat_id}/forecast`      | SSE streaming entry. Resolves CSV signed URLs, persists a forecastor_conversations row, then proxies an SSE stream from the private Forecastor-Agent service which runs a TSFM model fit + LLM analysis. Stress-tests model fitting throughput, the gateway's stream proxy, and ClickHouse + Supabase writeback. |
 
 All endpoints sit behind the Supabase `AuthenticationMiddleware`, so a
 Bearer JWT is the only auth needed at the edge. Provider keys are

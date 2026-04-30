@@ -8,18 +8,19 @@ import { modelerPayload } from '../lib/payloads.js';
 // to ClickHouse. This stresses file I/O, downstream LLM throughput, and
 // the ClickHouse writer simultaneously.
 //
-// File ids come from setup() — bootstrapModelerFile() either uploads the
+// File ids come from setup() — bootstrapAnalysisFile() either uploads the
 // fixture CSV in lib/fixtures/ once per run or honors MODELER_FILE_IDS as
-// an override. By the time a VU iteration runs, setupData.modelerFileIds
-// is already populated.
+// an override. The same uploaded file is shared with the forecastor scenario
+// (both agents read from user_files), so setupData exposes it under the
+// generic `analysisFileIds` key.
 export default function modelerScenario(setupData) {
   const chatId = setupData && setupData.modelerChatId;
   if (!chatId) {
     throw new Error('modelerChatId missing from setup data');
   }
-  const fileIds = setupData && setupData.modelerFileIds;
+  const fileIds = setupData && setupData.analysisFileIds;
   if (!fileIds || fileIds.length === 0) {
-    throw new Error('modelerFileIds missing from setup data — bootstrap should have run.');
+    throw new Error('analysisFileIds missing from setup data — bootstrap should have run.');
   }
   const res = postJson(
     `/api/modeler/chats/${chatId}/analyze`,

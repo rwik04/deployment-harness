@@ -10,17 +10,24 @@
 //   k6 run --out influxdb=http://localhost:8086/k6 main.js
 
 import { ENABLED_AGENTS, profileFor } from './config.js';
-import { bootstrapQuerierChat, bootstrapModelerChat, bootstrapModelerFile } from './lib/fixtures.js';
+import {
+  bootstrapQuerierChat,
+  bootstrapModelerChat,
+  bootstrapForecastorChat,
+  bootstrapAnalysisFile,
+} from './lib/fixtures.js';
 import deepResearchScenario, { thresholds as deepResearchThresholds } from './scenarios/deepResearch.js';
 import querierScenario, { thresholds as querierThresholds } from './scenarios/querier.js';
 import modelerScenario, { thresholds as modelerThresholds } from './scenarios/modeler.js';
 import flashScenario, { thresholds as flashThresholds } from './scenarios/flash.js';
+import forecastorScenario, { thresholds as forecastorThresholds } from './scenarios/forecastor.js';
 
 const AGENT_REGISTRY = {
   deepResearch: { fn: 'runDeepResearch', exec: 'runDeepResearch', thresholds: deepResearchThresholds, scenarioKey: 'deepResearch' },
   querier:      { fn: 'runQuerier',      exec: 'runQuerier',      thresholds: querierThresholds,      scenarioKey: 'querier' },
   modeler:      { fn: 'runModeler',      exec: 'runModeler',      thresholds: modelerThresholds,      scenarioKey: 'modeler' },
   flash:        { fn: 'runFlash',        exec: 'runFlash',        thresholds: flashThresholds,        scenarioKey: 'flash' },
+  forecastor:   { fn: 'runForecastor',   exec: 'runForecastor',   thresholds: forecastorThresholds,   scenarioKey: 'forecastor' },
 };
 
 function buildScenarios() {
@@ -110,6 +117,7 @@ export function runDeepResearch(data) { deepResearchScenario(data); }
 export function runQuerier(data)      { querierScenario(data); }
 export function runModeler(data)      { modelerScenario(data); }
 export function runFlash(data)        { flashScenario(data); }
+export function runForecastor(data)   { forecastorScenario(data); }
 
 export function setup() {
   console.log(`[setup] Load profile=${__ENV.LOAD_PROFILE || 'users10'}, agents=${ENABLED_AGENTS.join(',')}`);
@@ -119,7 +127,14 @@ export function setup() {
   }
   if (ENABLED_AGENTS.includes('modeler')) {
     data.modelerChatId = bootstrapModelerChat();
-    data.modelerFileIds = bootstrapModelerFile();
+  }
+  if (ENABLED_AGENTS.includes('forecastor')) {
+    data.forecastorChatId = bootstrapForecastorChat();
+  }
+  // Modeler and forecastor both consume CSV file ids from /api/files/upload.
+  // Upload the fixture once (or honor MODELER_FILE_IDS) and fan out to both.
+  if (ENABLED_AGENTS.includes('modeler') || ENABLED_AGENTS.includes('forecastor')) {
+    data.analysisFileIds = bootstrapAnalysisFile();
   }
   return data;
 }

@@ -25,6 +25,13 @@ const MODELER_QUESTIONS = [
   'Detect seasonality and project next-quarter revenue with confidence bands.',
 ];
 
+const FORECASTOR_QUESTIONS = [
+  'Forecast revenue for the next 12 months and explain the main drivers.',
+  'Project quarterly cash flow with 80% and 95% confidence intervals.',
+  'Detect anomalies in this series and forecast the next 8 weeks.',
+  'Generate a 6-month outlook with seasonality decomposition.',
+];
+
 const PRESENTATION_BRIEFS = [
   'A 6-slide board deck covering Q1 results, KPIs, risks, and outlook.',
   'A 5-slide investor update focused on growth, margins, and runway.',
@@ -69,6 +76,21 @@ export function modelerPayload({ fileIds }) {
     query: pick(MODELER_QUESTIONS),
     file_ids: fileIds,
     modeler_config: null,
+  };
+}
+
+// Mirrors ForecastQueryRequest in forecastor_schemas.py — same shape the UI
+// sends from the forecast composer. stream:true matches the UI path; the
+// gateway opens an SSE that proxies the Forecastor service's TSFM run +
+// LLM analysis events.
+export function forecastorPayload({ fileIds }) {
+  return {
+    query: pick(FORECASTOR_QUESTIONS),
+    csv_file_ids: fileIds,
+    stream: true,
+    llm_provider: null,
+    llm_model: null,
+    forecast_config: null,
   };
 }
 
