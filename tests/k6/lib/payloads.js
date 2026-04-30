@@ -11,11 +11,11 @@ const RESEARCH_QUERIES = [
 ];
 
 const SQL_QUESTIONS = [
-  'What was our total revenue last quarter broken down by product line?',
-  'Show me the top 10 customers by ARR who churned in the last 90 days.',
-  'How many daily active users did we have each week over the last 3 months?',
-  'Which regions had gross margin below 40% in March?',
-  'List all transactions above $50,000 from the last 30 days ordered by amount.',
+  'Orders by region',
+  'Show me the top 10 customers by revenue',
+  // 'How many daily active users did we have each week over the last 3 months?',
+  // 'Which regions had gross margin below 40% in March?',
+  // 'List all transactions above $50,000 from the last 30 days ordered by amount.',
 ];
 
 const MODELER_QUESTIONS = [
@@ -41,8 +41,11 @@ export function deepResearchPayload({ chatId } = {}) {
     query: pick(RESEARCH_QUERIES),
     chat_id: chatId || null,
     max_loops: 2,
-    stream: false,
-    qa_mode: true, // faster path: direct answer instead of a full report
+    // The k6 scenario hits /research/stream (the SSE path the UI uses);
+    // the field is preserved on the request model but the streaming
+    // endpoint always streams regardless. Set true to match UI semantics.
+    stream: true,
+    qa_mode: false, // faster path: direct answer instead of a full report
     minimum_effort: true, // caps the loop depth under load
     extra_effort: false,
   };

@@ -1,0 +1,133 @@
+{
+  "name": "general",
+  "ordered": false,
+  "slides": [
+    {
+      "id": "intro-slide",
+      "name": "Intro Slide",
+      "description": "A clean slide layout with title, description text, presenter info, and a supporting image.",
+      "json_schema": {
+        "type": "object",
+        "title": "IntroSlide",
+        "additionalProperties": false,
+        "required": ["title", "description", "presenterName", "presentationDate", "image"],
+        "properties": {
+          "title": { "type": "string", "minLength": 3, "maxLength": 40, "description": "Main title of the slide" },
+          "description": { "type": "string", "minLength": 10, "maxLength": 150, "description": "Main description text content" },
+          "presenterName": { "type": "string", "minLength": 2, "maxLength": 50, "description": "Name of the presenter" },
+          "presentationDate": { "type": "string", "minLength": 2, "maxLength": 50, "description": "Date of the presentation" },
+          "image": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["__image_url__", "__image_prompt__"],
+            "properties": {
+              "__image_url__": { "type": "string", "format": "uri", "description": "URL to image" },
+              "__image_prompt__": { "type": "string", "minLength": 10, "maxLength": 50, "description": "Prompt used to generate the image" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "basic-info-slide",
+      "name": "Basic Info",
+      "description": "A clean slide layout with title, description text, and a supporting image.",
+      "json_schema": {
+        "type": "object",
+        "title": "BasicInfoSlide",
+        "additionalProperties": false,
+        "required": ["title", "description", "image"],
+        "properties": {
+          "title": { "type": "string", "minLength": 3, "maxLength": 40, "description": "Main title of the slide" },
+          "description": { "type": "string", "minLength": 10, "maxLength": 150, "description": "Main description text content" },
+          "image": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["__image_url__", "__image_prompt__"],
+            "properties": {
+              "__image_url__": { "type": "string", "format": "uri", "description": "URL to image" },
+              "__image_prompt__": { "type": "string", "minLength": 10, "maxLength": 50, "description": "Prompt used to generate the image" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "bullet-with-icons-slide",
+      "name": "Bullet with Icons",
+      "description": "A bullets style slide with main content, supporting image, and bullet points with icons and descriptions.",
+      "json_schema": {
+        "type": "object",
+        "title": "BulletWithIconsSlide",
+        "additionalProperties": false,
+        "required": ["title", "description", "image", "bulletPoints"],
+        "properties": {
+          "title": { "type": "string", "minLength": 3, "maxLength": 40, "description": "Main title of the slide" },
+          "description": { "type": "string", "maxLength": 150, "description": "Main description text explaining the topic" },
+          "image": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["__image_url__", "__image_prompt__"],
+            "properties": {
+              "__image_url__": { "type": "string", "format": "uri", "description": "URL to image" },
+              "__image_prompt__": { "type": "string", "minLength": 10, "maxLength": 50, "description": "Prompt used to generate the image" }
+            }
+          },
+          "bulletPoints": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["title", "description", "icon"],
+              "properties": {
+                "title": { "type": "string", "minLength": 2, "maxLength": 60, "description": "Bullet point title" },
+                "description": { "type": "string", "minLength": 10, "maxLength": 100, "description": "Bullet point description" },
+                "icon": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["__icon_url__", "__icon_query__"],
+                  "properties": {
+                    "__icon_url__": { "type": "string", "description": "URL to icon" },
+                    "__icon_query__": { "type": "string", "minLength": 5, "maxLength": 20, "description": "Query used to search the icon" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "metrics-slide",
+      "name": "Metrics Slide",
+      "description": "A slide showing 2-4 key metrics with labels, values, and short descriptions.",
+      "json_schema": {
+        "type": "object",
+        "title": "MetricsSlide",
+        "additionalProperties": false,
+        "required": ["title", "subtitle", "metrics"],
+        "properties": {
+          "title": { "type": "string", "minLength": 3, "maxLength": 40, "description": "Main title of the slide" },
+          "subtitle": { "type": "string", "minLength": 5, "maxLength": 120, "description": "Short subtitle giving context for the metrics" },
+          "metrics": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["label", "value", "description"],
+              "properties": {
+                "label": { "type": "string", "minLength": 2, "maxLength": 30, "description": "Short metric label" },
+                "value": { "type": "string", "minLength": 1, "maxLength": 12, "description": "Metric value, e.g. '42%' or '$1.2M'" },
+                "description": { "type": "string", "minLength": 10, "maxLength": 90, "description": "One-sentence explanation of the metric" }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -59,3 +59,76 @@ export function requireOk(res, name) {
     fail(`${name} failed with status ${res.status}`);
   }
 }
+
+// SSE bodies from our gateways can come back 200 even when the downstream
+// agent crashed mid-stream — the gateway writes its own error event into the
+// stream and the HTTP layer never sees a non-2xx. checkSseOk inspects the
+// accumulated body for a successful terminal event and the absence of a
+// terminal "error" event. Returns true on success; on failure it records a
+// custom check failure (so it shows in summary + counts against thresholds)
+// and bumps agent_errors so Grafana lights up.
+//
+// Each agent emits a slightly different terminal vocabulary:
+//   - flash:         {"type":"complete"} | {"type":"closing"}
+//   - querier:       {"event":"result"}
+//   - deep-research: {"type":"end","status":"completed"}
+//
+// Pass `successMarkers` to override the default ("result"|"complete"|
+// "closing"). Any substring match counts.
+export function checkSseOk(res, name, agentTag, opts = {}) {
+  const body = res.body ? String(res.body) : '';
+  const successMarkers = opts.successMarkers || ['result', 'complete', 'closing'];
+
+  const hasError = body.includes('"event":"error"')
+    || body.includes('"event": "error"')
+    || body.includes('"type":"error"')
+    || body.includes('"type": "error"');
+
+  const hasSuccess = successMarkers.some((m) =>
+    body.includes(`"event":"${m}"`)
+    || body.includes(`"event": "${m}"`)
+    || body.includes(`"type":"${m}"`)
+    || body.includes(`"type": "${m}"`)
+  );
+
+  const ok = !hasError && hasSuccess;
+  check(res, { [`${name}: sse-success`]: () => ok });
+  if (!ok) {
+    agentErrors.add(1, { agent: agentTag, status: 'sse_error' });
+    const excerpt = body.slice(0, 600).replace(/\s+/g, ' ');
+    console.warn(`[${name}] sse failure (hasError=${hasError} hasSuccess=${hasSuccess}) status=${res.status} body=${excerpt}`);
+  }
+  return ok;
+}
+
+// Pull the final `presentation` object out of an outlines/stream SSE body.
+// Flash frames look like:
+//   event: response
+//   data: {"type":"complete","presentation":{...}}
+//
+// Returns the parsed presentation, or null if no complete event was found.
+export function parseSseComplete(body) {
+  if (!body) return null;
+  const frames = String(body).split('\n\n');
+  // Walk backwards: the complete frame is always near the end.
+  for (let i = frames.length - 1; i >= 0; i--) {
+    const frame = frames[i];
+    if (!frame) continue;
+    // Frames may have multiple lines (event:, data:, id:, retry:). Find the
+    // data line — there is at most one per frame in our streams.
+    const lines = frame.split('\n');
+    const dataLine = lines.find((l) => l.startsWith('data: '));
+    if (!dataLine) continue;
+    const payload = dataLine.slice('data: '.length).trim();
+    if (!payload || payload === '[DONE]') continue;
+    try {
+      const data = JSON.parse(payload);
+      if (data && (data.type === 'complete' || data.type === 'closing')) {
+        return data.presentation || data;
+      }
+    } catch (_) {
+      // Partial chunk — skip.
+    }
+  }
+  return null;
+}

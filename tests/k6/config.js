@@ -59,8 +59,8 @@ export const PROFILES = {
   // 10 concurrent simulated users total, weighted across agents.
   // Total = 3 + 3 + 2 + 2 = 10.
   users10: {
-    deepResearch: { vus: 3, duration: '10m' },
-    querier:      { vus: 3, duration: '10m' },
+    deepResearch: { vus: 100, duration: '2m' },
+    querier:      { vus: 40, duration: '2m' },
     modeler:      { vus: 2, duration: '10m' },
     flash:        { vus: 2, duration: '10m' },
   },
@@ -76,8 +76,8 @@ export const PROFILES = {
   // response time. `target` is the VU count k6 will linearly interpolate
   // toward within each stage.
   ramp25: {
-    deepResearch: { stages: [{ target: 7, duration: '2m' }, { target: 7, duration: '15m' }] },
-    querier:      { stages: [{ target: 9, duration: '2m' }, { target: 9, duration: '15m' }] },
+    deepResearch: { stages: [{ target: 20, duration: '1m' }, { target: 20, duration: '5m' }] },
+    querier:      { stages: [{ target: 40, duration: '1m' }, { target: 40, duration: '5m' }] },
     modeler:      { stages: [{ target: 4, duration: '2m' }, { target: 4, duration: '15m' }] },
     flash:        { stages: [{ target: 5, duration: '2m' }, { target: 5, duration: '15m' }] },
   },
