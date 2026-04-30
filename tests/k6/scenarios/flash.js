@@ -1,5 +1,5 @@
 import { fail } from 'k6';
-import { postJson, getJson, checkOk, checkSseOk, parseSseComplete } from '../lib/http.js';
+import { postJson, getJson, patchJson, checkOk, checkSseOk, parseSseComplete } from '../lib/http.js';
 import { flashCreatePayload } from '../lib/payloads.js';
 
 // Layout fixture mirrors what the workspace UI builds at runtime by parsing
@@ -10,7 +10,7 @@ import { flashCreatePayload } from '../lib/payloads.js';
 // the `general` template family.
 const FLASH_LAYOUT = JSON.parse(open('../lib/fixtures/flash-layout.json'));
 
-// Flash is a 4-call flow in the UI. Each VU iteration drives the same path
+// Flash is a 5-call flow in the UI. Each VU iteration drives the same path
 // a real user triggers when they generate a deck end-to-end:
 //
 //   1. POST /api/flash/presentations/create
@@ -28,12 +28,19 @@ const FLASH_LAYOUT = JSON.parse(open('../lib/fixtures/flash-layout.json'));
 //      will not know what to render.
 //
 //   4. GET  /api/flash/presentations/stream/{id}   (text/event-stream)
-//      Streams slide generation. Gateway intercepts the terminal
-//      `type:complete` event and writes slides+assets to the DB. This is
-//      the heaviest step (LLM call per slide) and dominates iteration
-//      cost.
+//      Streams slide generation. The gateway *does not* persist slides
+//      from this stream's complete event (slides arrive nested under
+//      `presentation.slides` while the gateway looks at `slides` at the
+//      top level — see comment in flash_api.py at PATCH handler). The UI
+//      hides this with the autosave step below.
 //
-// Per-step tags (`step:create | outlines_stream | prepare | presentation_stream`)
+//   5. PATCH /api/flash/presentations/{id}
+//      Mirrors useAutoSave.tsx — sends the streamed slides back so the
+//      gateway can delete-then-bulk-create them. *This* is the call that
+//      actually persists slides to Supabase. Without it, the test passes
+//      but no rows land in `flash_slides`.
+//
+// Per-step tags (`step:create | outlines_stream | prepare | presentation_stream | autosave`)
 // let Grafana break latency down per call.
 export default function flashScenario() {
   // -------- 1. create presentation record --------
@@ -94,8 +101,9 @@ export default function flashScenario() {
   if (!checkOk(prepareRes, 'flash.prepare')) return;
 
   // -------- 4. stream presentation (SSE) --------
-  // This is where slides are actually generated and persisted. The gateway
-  // intercepts the `complete` event to bulk_create_slides + bulk_create_assets.
+  // Generates slides via LLM. The gateway proxies the stream but does not
+  // reliably persist slides from the complete event — that is the autosave
+  // step's job in step 5.
   const slidesRes = getJson(
     `/api/flash/presentations/stream/${presentationId}`,
     'flash',
@@ -106,7 +114,34 @@ export default function flashScenario() {
     },
   );
   if (!checkOk(slidesRes, 'flash.presentation_stream')) return;
-  checkSseOk(slidesRes, 'flash.presentation_stream', 'flash');
+  if (!checkSseOk(slidesRes, 'flash.presentation_stream', 'flash')) return;
+
+  // -------- 5. autosave (persist slides) --------
+  // Flash's complete event wraps the payload as
+  //   {"type":"complete","presentation":{"presentation":{...row...},"slides":[...]}}
+  // parseSseComplete returns the inner wrapper (`{presentation, slides}`).
+  // The UI normalizes this and hands the flat object to autosave; we do the
+  // same so the gateway's PATCH handler runs delete_slides_for_presentation +
+  // bulk_create_slides and the rows actually land in Supabase.
+  const completed = parseSseComplete(slidesRes.body);
+  const completedSlides = completed && Array.isArray(completed.slides) ? completed.slides : null;
+  if (!completedSlides || completedSlides.length === 0) {
+    console.warn(`[flash.autosave] no slides in complete event for ${presentationId}`);
+    return;
+  }
+  const completedPresentation = (completed && completed.presentation) || {};
+  const autosaveBody = {
+    ...completedPresentation,
+    id: presentationId,
+    slides: completedSlides,
+  };
+  const autosaveRes = patchJson(
+    `/api/flash/presentations/${presentationId}`,
+    autosaveBody,
+    'flash',
+    { timeout: '60s', tags: { step: 'autosave' } },
+  );
+  checkOk(autosaveRes, 'flash.autosave');
 }
 
 export const thresholds = {
@@ -119,6 +154,7 @@ export const thresholds = {
   'http_req_duration{agent:flash,step:outlines_stream}':     ['p(95)<240000'],
   'http_req_duration{agent:flash,step:prepare}':             ['p(95)<60000'],
   'http_req_duration{agent:flash,step:presentation_stream}': ['p(95)<360000'],
+  'http_req_duration{agent:flash,step:autosave}':            ['p(95)<30000'],
   'agent_latency{agent:flash}': ['p(95)<480000'],
   // Stream-level failures (gateway 200 + downstream-error event).
   'agent_errors{agent:flash,status:sse_error}': ['count<5'],

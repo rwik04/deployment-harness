@@ -41,6 +41,17 @@ export function getJson(path, agentTag, extraParams = {}) {
   return res;
 }
 
+export function patchJson(path, body, agentTag, extraParams = {}) {
+  const url = `${BASE_URL}${path}`;
+  const params = mergeParams(agentTag, path, '240s', extraParams);
+  const res = http.patch(url, JSON.stringify(body), params);
+  agentLatency.add(res.timings.duration, { agent: agentTag });
+  if (res.status >= 400 || res.error) {
+    agentErrors.add(1, { agent: agentTag, status: String(res.status) });
+  }
+  return res;
+}
+
 export function checkOk(res, name) {
   const ok = check(res, {
     [`${name}: 2xx`]: (r) => r.status >= 200 && r.status < 300,
