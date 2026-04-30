@@ -10,7 +10,7 @@
 //   k6 run --out influxdb=http://localhost:8086/k6 main.js
 
 import { ENABLED_AGENTS, profileFor } from './config.js';
-import { bootstrapQuerierChat, bootstrapModelerChat } from './lib/fixtures.js';
+import { bootstrapQuerierChat, bootstrapModelerChat, bootstrapModelerFile } from './lib/fixtures.js';
 import deepResearchScenario, { thresholds as deepResearchThresholds } from './scenarios/deepResearch.js';
 import querierScenario, { thresholds as querierThresholds } from './scenarios/querier.js';
 import modelerScenario, { thresholds as modelerThresholds } from './scenarios/modeler.js';
@@ -119,6 +119,7 @@ export function setup() {
   }
   if (ENABLED_AGENTS.includes('modeler')) {
     data.modelerChatId = bootstrapModelerChat();
+    data.modelerFileIds = bootstrapModelerFile();
   }
   return data;
 }

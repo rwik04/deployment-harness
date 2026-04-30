@@ -42,9 +42,11 @@ fetched server-side from the user's vault using that JWT.
 2. Chat IDs are created automatically in `setup()` — one fresh chat per
    agent, per run. To reuse an existing chat, pass `QUERIER_CHAT_ID` /
    `MODELER_CHAT_ID`.
-3. For `modeler` only: upload at least one CSV/XLSX via the UI and pass
-   the `user_files.id` values as `MODELER_FILE_IDS=id1,id2`. File upload
-   is intentionally kept outside this suite.
+3. For `modeler` only: by default the suite uploads
+   `lib/fixtures/forecast_e2e_long.csv` once in `setup()` and reuses the
+   resulting `user_files.id` for every VU. To target a pre-staged file
+   instead (e.g. when iterating without re-uploading), pass
+   `MODELER_FILE_IDS=id1,id2` and the upload step is skipped.
 4. The user must have provider API keys (OpenAI + Tavily at minimum) saved
    in the profile vault. Otherwise deep-research and querier return 400.
 
@@ -53,7 +55,8 @@ fetched server-side from the user's vault using that JWT.
 ```bash
 # Default profile is users10 (10 concurrent users split across agents).
 # AUTH_TOKEN and BASE_URL are baked into config.js; override via -e if needed.
-k6 run -e MODELER_FILE_IDS=$MODELER_FILE_IDS main.js
+# Modeler auto-uploads lib/fixtures/forecast_e2e_long.csv in setup(); no env needed.
+k6 run main.js
 
 # Ramp concurrency from 0 up to the profile's target VUs and hold. Use this
 # when you want predictable concurrency growth regardless of server speed.
@@ -68,7 +71,6 @@ k6 run -e ENABLED_AGENTS=deepResearch,querier,flash main.js
 docker compose -f docker-compose.yml up -d
 k6 run --out influxdb=http://localhost:8086/k6 \
   -e LOAD_PROFILE=baseline \
-  -e MODELER_FILE_IDS=$MODELER_FILE_IDS \
   main.js
 # Open http://localhost:3000 → Dashboards → k6 → FinAIance Agents
 

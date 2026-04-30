@@ -6,7 +6,7 @@ const env = (key, fallback) => (__ENV[key] !== undefined && __ENV[key] !== '' ? 
 export const BASE_URL = env('BASE_URL', 'https://api-aws.finaiance.com').replace(/\/+$/, '');
 
 // Supabase JWT. Pass at invocation: `-e AUTH_TOKEN=eyJ...`.
-export const AUTH_TOKEN = env('AUTH_TOKEN', '');
+export const AUTH_TOKEN = env('AUTH_TOKEN', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MWQ5YWMyYi1mN2E3LTRmNzgtODdjMC1lODVkOGNhMjEyODciLCJhdWQiOiJhdXRoZW50aWNhdGVkIiwiZXhwIjoxNzc3NTczMTIwLCJpYXQiOjE3Nzc1Njk1MjAsImVtYWlsIjoiZGV2aWNoYW5kQGZpbmFpYW5jZS5jb20iLCJwaG9uZSI6IiIsImFwcF9tZXRhZGF0YSI6eyJwcm92aWRlciI6InNzbzoxY2FiM2FkMi0xMWY0LTQyMTgtOGU2Yi03NGMzZTlhOGI5ZDYiLCJwcm92aWRlcnMiOlsic3NvOjFjYWIzYWQyLTExZjQtNDIxOC04ZTZiLTc0YzNlOWE4YjlkNiJdfSwidXNlcl9tZXRhZGF0YSI6eyJjdXN0b21fY2xhaW1zIjp7ImRlcGFydG1lbnQiOiJGb3VuZGluZyB0ZWFtIiwiZW1wbG95ZWVfaWQiOiJJRDAwMDIiLCJmaXJzdF9uYW1lIjoiRGV2aWNoYW5kIiwibGFzdF9uYW1lIjoiQnVkYWdhbSIsInRpdGxlIjoiQ28tRm91bmRlciBcdTAwMjYgQ1RPIiwidHlwZSI6IndvcmsifSwiZW1haWwiOiJkZXZpY2hhbmRAZmluYWlhbmNlLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20vby9zYW1sMj9pZHBpZD1DMDM5NWg4b2EiLCJwaG9uZV92ZXJpZmllZCI6ZmFsc2UsInN1YiI6ImRldmljaGFuZEBmaW5haWFuY2UuY29tIn0sInJvbGUiOiJhdXRoZW50aWNhdGVkIiwiYWFsIjoiYWFsMSIsImFtciI6W3sibWV0aG9kIjoic3NvL3NhbWwiLCJ0aW1lc3RhbXAiOjE3Nzc1NTkwMDYsInByb3ZpZGVyIjoiMWNhYjNhZDItMTFmNC00MjE4LThlNmItNzRjM2U5YThiOWQ2In1dLCJzZXNzaW9uX2lkIjoiMTE0OTZmOGEtMzg0OS00OGJmLWExNmEtNGE0MzBiNWUwM2FmIiwiaXNfYW5vbnltb3VzIjpmYWxzZX0.QG5TNgsTWK00gCChYHoax840cHrNYibSxIXz4SmbR0s');
 
 // Pre-provisioned fixtures. Create these once in the target environment
 // (via the UI or a bootstrap script) and export their IDs before running.
@@ -57,20 +57,13 @@ export function defaultHeaders() {
 // is the most-used agent; modeler/flash are heavier but less frequent).
 export const PROFILES = {
   // 10 concurrent simulated users total, weighted across agents.
-  // Total = 3 + 3 + 2 + 2 = 10.
-  users10: {
-    deepResearch: { vus: 100, duration: '2m' },
-    querier:      { vus: 40, duration: '2m' },
-    modeler:      { vus: 2, duration: '10m' },
-    flash:        { vus: 2, duration: '10m' },
+  default: {
+    querier:      { vus: 100, duration: '5m' },
+    // deepResearch: { vus: 60, duration: '5m' },
+    flash:        { vus: 40, duration: '5m' },
+    modeler:      { vus: 20, duration: '5m' },
   },
-  // 25 concurrent simulated users total.
-  users25: {
-    deepResearch: { vus: 7, duration: '15m' },
-    querier:      { vus: 9, duration: '15m' },
-    modeler:      { vus: 4, duration: '15m' },
-    flash:        { vus: 5, duration: '15m' },
-  },
+  
   // Ramp from 0 up to N concurrent VUs over 2m, then hold at N for 15m.
   // Use when you want predictable concurrency growth regardless of server
   // response time. `target` is the VU count k6 will linearly interpolate
