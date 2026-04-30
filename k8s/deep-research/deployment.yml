@@ -93,7 +93,7 @@ spec:
               name: deep-research-secrets
               key: SUPABASE_ANON_KEY
         - name: DEFAULT_LLM_MODEL
-          value: "gpt-4o"
+          value: "gpt-5-mini"
         - name: CORS_ALLOW_ORIGINS
           value: "*"
         - name: PYTHONUNBUFFERED
