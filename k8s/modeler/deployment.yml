@@ -6,7 +6,6 @@ metadata:
   labels:
     app: modeler
 spec:
-  replicas: 1
   selector:
     matchLabels:
       app: modeler
