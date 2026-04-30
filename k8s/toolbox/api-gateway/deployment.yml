@@ -4,7 +4,6 @@ metadata:
   name: api-gateway
   namespace: toolbox
 spec:
-  replicas: 1
   selector:
     matchLabels:
       app: api-gateway
@@ -34,7 +33,7 @@ spec:
         #       name: toolbox-secrets
         #       key: INTERNAL_API_KEY
         - name: RATE_LIMIT_PER_MINUTE
-          value: "100"
+          value: "2000"
         - name: CORS_ORIGINS
           value: "*"
         - name: ENABLE_DOCS
