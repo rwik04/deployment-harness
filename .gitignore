@@ -1,1 +1,13 @@
 /infra/.terraform
+
+# Local-only plaintext working copies of Kubernetes Secrets that are committed
+# in their *.sealed.yml form. NEVER commit these.
+**/*.plain.yml
+**/*.plain.yaml
+**/*.dec.yml
+**/*.dec.yaml
+
+# Backup of the sealed-secrets controller master key, must be stored in a
+# password manager and never in git. See k8s/infisical/SEALED_SECRETS.md.
+sealed-secrets-master.key
+**/*.master.key
