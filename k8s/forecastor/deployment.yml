@@ -15,6 +15,13 @@ spec:
       labels:
         app: forecastor
     spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: forecastor
       containers:
         - name: forecastor
           image: forecastor-service:latest
@@ -34,7 +41,7 @@ spec:
                 name: forecastor-agent-secrets
           resources:
             requests:
-              cpu: 25m
+              cpu: 50m
               memory: 600Mi
             limits:
               cpu: "200m"

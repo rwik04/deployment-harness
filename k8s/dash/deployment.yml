@@ -15,6 +15,13 @@ spec:
       labels:
         app: dash
     spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: dash
       containers:
       - name: dash
         image: dash-service:1.0.0
@@ -36,7 +43,7 @@ spec:
           value: "http://sandbox.sandbox.svc.cluster.local:9000"
         resources:
           requests:
-            cpu: 10m
+            cpu: 100m
             memory: 200Mi
           limits:
             cpu: "1"

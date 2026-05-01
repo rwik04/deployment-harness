@@ -14,6 +14,13 @@ spec:
       labels:
         app: modeler
     spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: modeler
       containers:
       - name: modeler
         image: modeler-service:1.0.0
@@ -36,8 +43,8 @@ spec:
           mountPath: /tmp/modeler_data
         resources:
           requests:
-            cpu: "20m"
-            memory: 192Mi
+            cpu: "50m"
+            memory: 360Mi
           limits:
             cpu: "500m"
             memory: 512Mi

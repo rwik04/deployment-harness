@@ -15,6 +15,13 @@ spec:
         app: agents-backend
     spec:
       terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: agents-backend
       containers:
         - name: agents-backend
           image: agents-backend:latest
@@ -33,7 +40,7 @@ spec:
               mountPath: /data
           resources:
             requests:
-              cpu: 10m
+              cpu: 100m
               memory: 800Mi
             limits:
               cpu: 500m

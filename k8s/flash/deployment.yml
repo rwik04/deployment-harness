@@ -18,6 +18,13 @@ spec:
         runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: flash
       containers:
         - name: flash
           image: flash-service:1.0.0
@@ -40,7 +47,7 @@ spec:
               mountPath: /app_data
           resources:
             requests:
-              cpu: 10m
+              cpu: 50m
               memory: 512Mi
             limits:
               cpu: "1"
