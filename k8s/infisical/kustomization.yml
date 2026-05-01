@@ -6,7 +6,7 @@ resources:
   # Encrypted at rest with Bitnami Sealed Secrets. The controller in
   # kube-system is the only thing in the world that can decrypt these.
   # See SEALED_SECRETS.md in this directory for the rotation runbook.
-  - auth-secret.yml
+  - auth-secret.sealed.yml
   - infisical-secrets.sealed.yml
   - postgres/
   - backend/
