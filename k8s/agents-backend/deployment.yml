@@ -25,6 +25,9 @@ spec:
           envFrom:
             - secretRef:
                 name: agents-backend-secrets
+          env:
+            - name: RATE_LIMIT_PER_MINUTE
+              value: "5000"
           volumeMounts:
             - name: backend-data
               mountPath: /data
