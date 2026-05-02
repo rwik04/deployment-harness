@@ -21,6 +21,7 @@ import querierScenario, { thresholds as querierThresholds } from './scenarios/qu
 import modelerScenario, { thresholds as modelerThresholds } from './scenarios/modeler.js';
 import flashScenario, { thresholds as flashThresholds } from './scenarios/flash.js';
 import forecastorScenario, { thresholds as forecastorThresholds } from './scenarios/forecastor.js';
+import dashScenario, { thresholds as dashThresholds } from './scenarios/dash.js';
 
 const AGENT_REGISTRY = {
   deepResearch: { fn: 'runDeepResearch', exec: 'runDeepResearch', thresholds: deepResearchThresholds, scenarioKey: 'deepResearch' },
@@ -28,6 +29,7 @@ const AGENT_REGISTRY = {
   modeler:      { fn: 'runModeler',      exec: 'runModeler',      thresholds: modelerThresholds,      scenarioKey: 'modeler' },
   flash:        { fn: 'runFlash',        exec: 'runFlash',        thresholds: flashThresholds,        scenarioKey: 'flash' },
   forecastor:   { fn: 'runForecastor',   exec: 'runForecastor',   thresholds: forecastorThresholds,   scenarioKey: 'forecastor' },
+  dash:         { fn: 'runDash',         exec: 'runDash',         thresholds: dashThresholds,         scenarioKey: 'dash' },
 };
 
 function buildScenarios() {
@@ -118,6 +120,7 @@ export function runQuerier(data)      { querierScenario(data); }
 export function runModeler(data)      { modelerScenario(data); }
 export function runFlash(data)        { flashScenario(data); }
 export function runForecastor(data)   { forecastorScenario(data); }
+export function runDash(data)         { dashScenario(data); }
 
 export function setup() {
   console.log(`[setup] Load profile=${__ENV.LOAD_PROFILE || 'users10'}, agents=${ENABLED_AGENTS.join(',')}`);
@@ -131,9 +134,14 @@ export function setup() {
   if (ENABLED_AGENTS.includes('forecastor')) {
     data.forecastorChatId = bootstrapForecastorChat();
   }
-  // Modeler and forecastor both consume CSV file ids from /api/files/upload.
-  // Upload the fixture once (or honor MODELER_FILE_IDS) and fan out to both.
-  if (ENABLED_AGENTS.includes('modeler') || ENABLED_AGENTS.includes('forecastor')) {
+  // Modeler, forecastor, and dash all consume CSV file ids from
+  // /api/files/upload. Upload the fixture once (or honor MODELER_FILE_IDS)
+  // and fan out to all three.
+  if (
+    ENABLED_AGENTS.includes('modeler')
+    || ENABLED_AGENTS.includes('forecastor')
+    || ENABLED_AGENTS.includes('dash')
+  ) {
     data.analysisFileIds = bootstrapAnalysisFile();
   }
   return data;

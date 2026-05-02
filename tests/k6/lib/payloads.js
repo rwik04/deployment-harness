@@ -32,6 +32,13 @@ const FORECASTOR_QUESTIONS = [
   'Generate a 6-month outlook with seasonality decomposition.',
 ];
 
+const DASH_QUESTIONS = [
+  'Build a sales analytics dashboard with revenue, units, and regional breakdowns.',
+  'Create a finance overview dashboard with KPIs, trends, and category mix.',
+  'Generate a customer cohort dashboard showing retention and lifetime value.',
+  'Make an executive dashboard summarizing top KPIs, growth, and anomalies.',
+];
+
 const PRESENTATION_BRIEFS = [
   'A 6-slide board deck covering Q1 results, KPIs, risks, and outlook.',
   'A 5-slide investor update focused on growth, margins, and runway.',
@@ -91,6 +98,25 @@ export function forecastorPayload({ fileIds }) {
     llm_provider: null,
     llm_model: null,
     forecast_config: null,
+  };
+}
+
+// Mirrors GenerateDashboardRequest in dash_api.py (the gateway schema) plus
+// the streamingApi.ts wrapper the UI uses (stream:true + client-side
+// task_id/dashboard_id — both are ignored by the gateway, which generates
+// its own server-side ids, but we send them so the body matches what real
+// browsers send byte-for-byte). max_charts:2 = "Quick" mode, the UI's
+// default detail level (DashComposer.tsx line 42); raise to 25 to drive
+// the heavier "Detailed" path.
+export function dashPayload({ fileIds, maxCharts = 2 } = {}) {
+  return {
+    query: pick(DASH_QUESTIONS),
+    csv_file_ids: fileIds,
+    min_charts: 2,
+    max_charts: maxCharts,
+    stream: true,
+    task_id: `task_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
+    dashboard_id: `dash_${Math.random().toString(36).slice(2, 14)}`,
   };
 }
 

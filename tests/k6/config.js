@@ -6,7 +6,7 @@ const env = (key, fallback) => (__ENV[key] !== undefined && __ENV[key] !== '' ? 
 export const BASE_URL = env('BASE_URL', 'https://api-aws.finaiance.com').replace(/\/+$/, '');
 
 // Supabase JWT. Pass at invocation: `-e AUTH_TOKEN=eyJ...`.
-export const AUTH_TOKEN = env('AUTH_TOKEN', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MWQ5YWMyYi1mN2E3LTRmNzgtODdjMC1lODVkOGNhMjEyODciLCJhdWQiOiJhdXRoZW50aWNhdGVkIiwiZXhwIjoxNzc3NTc2NjA1LCJpYXQiOjE3Nzc1NzMwMDUsImVtYWlsIjoiZGV2aWNoYW5kQGZpbmFpYW5jZS5jb20iLCJwaG9uZSI6IiIsImFwcF9tZXRhZGF0YSI6eyJwcm92aWRlciI6InNzbzoxY2FiM2FkMi0xMWY0LTQyMTgtOGU2Yi03NGMzZTlhOGI5ZDYiLCJwcm92aWRlcnMiOlsic3NvOjFjYWIzYWQyLTExZjQtNDIxOC04ZTZiLTc0YzNlOWE4YjlkNiJdfSwidXNlcl9tZXRhZGF0YSI6eyJjdXN0b21fY2xhaW1zIjp7ImRlcGFydG1lbnQiOiJGb3VuZGluZyB0ZWFtIiwiZW1wbG95ZWVfaWQiOiJJRDAwMDIiLCJmaXJzdF9uYW1lIjoiRGV2aWNoYW5kIiwibGFzdF9uYW1lIjoiQnVkYWdhbSIsInRpdGxlIjoiQ28tRm91bmRlciBcdTAwMjYgQ1RPIiwidHlwZSI6IndvcmsifSwiZW1haWwiOiJkZXZpY2hhbmRAZmluYWlhbmNlLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20vby9zYW1sMj9pZHBpZD1DMDM5NWg4b2EiLCJwaG9uZV92ZXJpZmllZCI6ZmFsc2UsInN1YiI6ImRldmljaGFuZEBmaW5haWFuY2UuY29tIn0sInJvbGUiOiJhdXRoZW50aWNhdGVkIiwiYWFsIjoiYWFsMSIsImFtciI6W3sibWV0aG9kIjoic3NvL3NhbWwiLCJ0aW1lc3RhbXAiOjE3Nzc1NTkwMDYsInByb3ZpZGVyIjoiMWNhYjNhZDItMTFmNC00MjE4LThlNmItNzRjM2U5YThiOWQ2In1dLCJzZXNzaW9uX2lkIjoiMTE0OTZmOGEtMzg0OS00OGJmLWExNmEtNGE0MzBiNWUwM2FmIiwiaXNfYW5vbnltb3VzIjpmYWxzZX0.vhWXG712oEWf6vS9aPogMezGhUbCwl6-LPmykaKux_o');
+export const AUTH_TOKEN = env('AUTH_TOKEN', '');
 
 // Pre-provisioned fixtures. Create these once in the target environment
 // (via the UI or a bootstrap script) and export their IDs before running.
@@ -20,7 +20,7 @@ export const MODELER_FILE_IDS = env('MODELER_FILE_IDS', '')
 export const QUERIER_DB_NAME = env('QUERIER_DB_NAME', 'finai_db_1');
 
 // Which scenarios to execute. Comma-separated list, e.g. `deepResearch,querier`.
-export const ENABLED_AGENTS = env('ENABLED_AGENTS', 'deepResearch,querier,modeler,flash,forecastor')
+export const ENABLED_AGENTS = env('ENABLED_AGENTS', 'deepResearch,querier,modeler,flash,forecastor,dash')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
@@ -59,11 +59,12 @@ export function defaultHeaders() {
 export const PROFILES = {
   // 10 concurrent simulated users total, weighted across agents.
   default: {
-    querier:      { vus: 100, duration: '5m' },
+    querier:      { vus: 30, duration: '5m' },
     // deepResearch: { vus: 60, duration: '5m' },
-    flash:        { vus: 40, duration: '5m' },
+    flash:        { vus: 15, duration: '5m' },
     modeler:      { vus: 20, duration: '5m' },
-    forecastor:   { vus: 1, duration: '5m' },
+    forecastor:   { vus: 20, duration: '5m' },
+    dash:         { vus: 15, duration: '5m' },
   },
   
   // Ramp from 0 up to N concurrent VUs over 2m, then hold at N for 15m.
@@ -76,6 +77,7 @@ export const PROFILES = {
     modeler:      { stages: [{ target: 4, duration: '2m' }, { target: 4, duration: '15m' }] },
     flash:        { stages: [{ target: 5, duration: '2m' }, { target: 5, duration: '15m' }] },
     forecastor:   { stages: [{ target: 4, duration: '2m' }, { target: 4, duration: '15m' }] },
+    dash:         { stages: [{ target: 4, duration: '2m' }, { target: 4, duration: '15m' }] },
   },
   // Ramp from 0 up to N concurrent VUs over 3m, then hold at N for 20m.
   ramp50: {
@@ -84,6 +86,7 @@ export const PROFILES = {
     modeler:      { stages: [{ target: 8,  duration: '3m' }, { target: 8,  duration: '20m' }] },
     flash:        { stages: [{ target: 9,  duration: '3m' }, { target: 9,  duration: '20m' }] },
     forecastor:   { stages: [{ target: 8,  duration: '3m' }, { target: 8,  duration: '20m' }] },
+    dash:         { stages: [{ target: 8,  duration: '3m' }, { target: 8,  duration: '20m' }] },
   },
   ramp100: {
     deepResearch: { stages: [{ target: 15, duration: '3m' }, { target: 15, duration: '20m' }] },
@@ -91,6 +94,7 @@ export const PROFILES = {
     modeler:      { stages: [{ target: 8,  duration: '3m' }, { target: 8,  duration: '20m' }] },
     flash:        { stages: [{ target: 10,  duration: '5m' }, { target: 10,  duration: '5m' }] },
     forecastor:   { stages: [{ target: 8,  duration: '3m' }, { target: 8,  duration: '20m' }] },
+    dash:         { stages: [{ target: 8,  duration: '3m' }, { target: 8,  duration: '20m' }] },
   },
   // Low-intensity smoke test at target RPS.
   smoke: {
@@ -99,6 +103,7 @@ export const PROFILES = {
     modeler:      { rate: 1, duration: '5m', preVUs: 1, maxVUs: 3 },
     flash:        { rate: 1, duration: '5m', preVUs: 1, maxVUs: 3 },
     forecastor:   { rate: 1, duration: '5m', preVUs: 1, maxVUs: 3 },
+    dash:         { rate: 1, duration: '5m', preVUs: 1, maxVUs: 3 },
   },
   baseline: {
     deepResearch: { rate: 3, duration: '15m', preVUs: 5, maxVUs: 20 },
@@ -106,6 +111,7 @@ export const PROFILES = {
     modeler:      { rate: 2, duration: '15m', preVUs: 3, maxVUs: 10 },
     flash:        { rate: 2, duration: '15m', preVUs: 3, maxVUs: 10 },
     forecastor:   { rate: 2, duration: '15m', preVUs: 3, maxVUs: 10 },
+    dash:         { rate: 2, duration: '15m', preVUs: 3, maxVUs: 10 },
   },
   stress: {
     deepResearch: { rate: 10, duration: '20m', preVUs: 20, maxVUs: 80 },
@@ -113,6 +119,7 @@ export const PROFILES = {
     modeler:      { rate: 8, duration: '20m', preVUs: 10, maxVUs: 40 },
     flash:        { rate: 5, duration: '10m', preVUs: 10, maxVUs: 30 },
     forecastor:   { rate: 8, duration: '20m', preVUs: 10, maxVUs: 40 },
+    dash:         { rate: 8, duration: '20m', preVUs: 10, maxVUs: 40 },
   },
 };
 
