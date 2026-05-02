@@ -33,7 +33,7 @@ spec:
               name: modeler-secrets
         env:
         - name: DEFAULT_LLM_MODEL
-          value: "gpt-4o"
+          value: "gpt-4.1-mini"
         - name: DATA_DIR
           value: "/tmp/modeler_data"
         - name: PYTHONUNBUFFERED
