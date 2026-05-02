@@ -10,4 +10,4 @@ resources:
 images:
 - name: dash-service
   newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/dash-service
-  newTag: sha-19a547c
+  newTag: sha-e6d7798
