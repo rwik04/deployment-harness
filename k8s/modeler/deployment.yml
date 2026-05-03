@@ -43,7 +43,7 @@ spec:
           mountPath: /tmp/modeler_data
         resources:
           requests:
-            cpu: "50m"
+            cpu: "200m"
             memory: 360Mi
           limits:
             cpu: "500m"

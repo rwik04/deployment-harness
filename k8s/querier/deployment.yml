@@ -118,7 +118,7 @@ spec:
             cpu: "500m"
             memory: 2Gi
           requests:
-            cpu: "150m"
+            cpu: "200m"
             memory: 800Mi
         livenessProbe:
           httpGet:

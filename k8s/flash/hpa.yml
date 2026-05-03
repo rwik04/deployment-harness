@@ -18,5 +18,11 @@ spec:
           type: Utilization
           averageUtilization: 80
   behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 30
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 30
     scaleDown:
       stabilizationWindowSeconds: 300
