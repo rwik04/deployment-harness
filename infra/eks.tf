@@ -26,33 +26,47 @@ module "eks" {
   eks_managed_node_groups = {
 
     # COMMENTED OUT FOR NOW AS THE USAGE IS TOO LOW
-    # spot_nodes = {
-    #   ami_type          = "AL2023_ARM_64_STANDARD"
-    #   instance_types    = ["m7g.xlarge"]
-    #   capacity_type     = "SPOT"
-    #   iam_role_arn      = aws_iam_role.eks_nodes.arn
-    #   max_pods_per_node = 110
-    #   disk_size         = 40
-    #   subnet_ids        = [module.vpc.private_subnets[0]] # us-east-1a
-
-    #   min_size     = 1
-    #   max_size     = 1
-    #   desired_size = 1
-    #   labels = {
-    #     compute_type = "ec2"
-    #   }
-
-    #   attach_cluster_primary_security_group = true
-    # }
-
-    on_demand_nodes = {
+    spot_nodes = {
       ami_type          = "AL2023_ARM_64_STANDARD"
       instance_types    = ["m7g.xlarge"]
-      capacity_type     = "ON_DEMAND"
+      capacity_type     = "SPOT"
       iam_role_arn      = aws_iam_role.eks_nodes.arn
       max_pods_per_node = 110
-      disk_size         = 40
-      subnet_ids        = [module.vpc.private_subnets[1]] # us-east-1b
+      disk_size         = 50
+      subnet_ids        = [module.vpc.private_subnets[0]] # us-east-1a
+
+      min_size     = 1
+      max_size     = 1
+      desired_size = 1
+      labels = {
+        compute_type = "ec2"
+      }
+
+      attach_cluster_primary_security_group = true
+
+      block_device_mappings = {
+        xvda = {
+          device_name = "/dev/xvda"
+          ebs = {
+            volume_size           = 50
+            volume_type           = "gp3"
+            iops                  = 3000
+            throughput            = 150
+            encrypted             = true
+            delete_on_termination = true
+          }
+        }
+      }
+    }
+
+    on_demand_nodes = {
+      ami_type                       = "AL2023_ARM_64_STANDARD"
+      instance_types                 = ["m7g.xlarge"]
+      capacity_type       = "ON_DEMAND"
+      iam_role_arn        = aws_iam_role.eks_nodes.arn
+      max_pods_per_node   = 110
+      disk_size           = 60
+      subnet_ids          = [module.vpc.private_subnets[1]] # us-east-1b
 
       min_size     = 1
       max_size     = 1
@@ -61,6 +75,20 @@ module "eks" {
         compute_type = "ec2"
       }
       attach_cluster_primary_security_group = true
+
+      block_device_mappings = {
+        xvda = {
+          device_name = "/dev/xvda"
+          ebs = {
+            volume_size           = 60
+            volume_type           = "gp3"
+            iops                  = 3000
+            throughput            = 150
+            encrypted             = true
+            delete_on_termination = true
+          }
+        }
+      }
     }
 
     # gpu_nodes = {
@@ -69,7 +97,7 @@ module "eks" {
     #   capacity_type = "ON_DEMAND"
     #   iam_role_arn      = aws_iam_role.eks_nodes.arn
     #   max_pods_per_node = 110
-    #   disk_size         = 40
+    #   disk_size         = 70
     #   subnet_ids        = [module.vpc.private_subnets[0]] # us-east-1a
 
     #   min_size = 1
@@ -93,7 +121,7 @@ module "eks" {
     #     xvda = {
     #       device_name = "/dev/xvda"
     #       ebs = {
-    #         volume_size           = 40
+    #         volume_size           = 70
     #         volume_type           = "gp3"
     #         iops                  = 3000
     #         throughput            = 150
@@ -107,7 +135,6 @@ module "eks" {
 
   addons = {
     vpc-cni = {
-      most_recent    = true
       before_compute = true
       configuration_values = jsonencode({
         env = {
@@ -117,14 +144,11 @@ module "eks" {
       })
     }
     aws-ebs-csi-driver = {
-      most_recent              = true
       service_account_role_arn = module.ebs_csi_irsa_role.iam_role_arn
     }
     kube-proxy = {
-      most_recent = true
     }
     coredns = {
-      most_recent = true
     }
   }
 }
