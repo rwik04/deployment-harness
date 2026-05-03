@@ -6,7 +6,6 @@ metadata:
   labels:
     app: forecastor-agent
 spec:
-  replicas: 1
   selector:
     matchLabels:
       app: forecastor-agent
