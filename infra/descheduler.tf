@@ -25,6 +25,17 @@ resource "helm_release" "descheduler" {
                   evictSystemCriticalPods = false
                   ignorePvcPods           = true
                   nodeFit                 = true
+                }
+              },
+              {
+                name = "LowNodeUtilization"
+                args = {
+                  thresholds = {
+                    memory = 50
+                  }
+                  targetThresholds = {
+                    memory = 75
+                  }
                   evictableNamespaces = {
                     exclude = [
                       "kube-system",
@@ -47,20 +58,28 @@ resource "helm_release" "descheduler" {
                 }
               },
               {
-                name = "LowNodeUtilization"
-                args = {
-                  thresholds = {
-                    memory = 50
-                  }
-                  targetThresholds = {
-                    memory = 75
-                  }
-                }
-              },
-              {
                 name = "RemovePodsViolatingTopologySpreadConstraint"
                 args = {
                   constraints = ["DoNotSchedule"]
+                  namespaces = {
+                    exclude = [
+                      "kube-system",
+                      "kube-public",
+                      "kube-node-lease",
+                      "argocd",
+                      "monitoring",
+                      "clickhouse",
+                      "neo4j",
+                      "qdrant",
+                      "supabase",
+                      "infisical",
+                      "langfuse",
+                      "redis",
+                      "minio",
+                      "smtp",
+                      "flash",
+                    ]
+                  }
                 }
               },
             ]
@@ -92,4 +111,36 @@ resource "helm_release" "descheduler" {
   depends_on = [
     module.eks,
   ]
+}
+
+resource "kubernetes_cluster_role_v1" "descheduler_extra" {
+  metadata {
+    name = "descheduler-extra"
+  }
+
+  rule {
+    api_groups = ["policy"]
+    resources  = ["poddisruptionbudgets"]
+    verbs      = ["get", "list", "watch"]
+  }
+
+  depends_on = [helm_release.descheduler]
+}
+
+resource "kubernetes_cluster_role_binding_v1" "descheduler_extra" {
+  metadata {
+    name = "descheduler-extra"
+  }
+
+  role_ref {
+    api_group = "rbac.authorization.k8s.io"
+    kind      = "ClusterRole"
+    name      = kubernetes_cluster_role_v1.descheduler_extra.metadata[0].name
+  }
+
+  subject {
+    kind      = "ServiceAccount"
+    name      = "descheduler"
+    namespace = "kube-system"
+  }
 }
