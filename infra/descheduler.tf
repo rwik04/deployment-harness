@@ -25,6 +25,25 @@ resource "helm_release" "descheduler" {
                   evictSystemCriticalPods = false
                   ignorePvcPods           = true
                   nodeFit                 = true
+                  evictableNamespaces = {
+                    exclude = [
+                      "kube-system",
+                      "kube-public",
+                      "kube-node-lease",
+                      "argocd",
+                      "monitoring",
+                      "clickhouse",
+                      "neo4j",
+                      "qdrant",
+                      "supabase",
+                      "infisical",
+                      "langfuse",
+                      "redis",
+                      "minio",
+                      "smtp",
+                      "flash",
+                    ]
+                  }
                 }
               },
               {
@@ -36,50 +55,12 @@ resource "helm_release" "descheduler" {
                   targetThresholds = {
                     memory = 75
                   }
-                  evictableNamespaces = {
-                    exclude = [
-                      "kube-system",
-                      "kube-public",
-                      "kube-node-lease",
-                      "argocd",
-                      "monitoring",
-                      "clickhouse",
-                      "neo4j",
-                      "qdrant",
-                      "supabase",
-                      "infisical",
-                      "langfuse",
-                      "redis",
-                      "minio",
-                      "smtp",
-                      "flash",
-                    ]
-                  }
                 }
               },
               {
                 name = "RemovePodsViolatingTopologySpreadConstraint"
                 args = {
                   constraints = ["DoNotSchedule"]
-                  evictableNamespaces = {
-                    exclude = [
-                      "kube-system",
-                      "kube-public",
-                      "kube-node-lease",
-                      "argocd",
-                      "monitoring",
-                      "clickhouse",
-                      "neo4j",
-                      "qdrant",
-                      "supabase",
-                      "infisical",
-                      "langfuse",
-                      "redis",
-                      "minio",
-                      "smtp",
-                      "flash",
-                    ]
-                  }
                 }
               },
             ]
