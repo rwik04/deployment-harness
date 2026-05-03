@@ -5,6 +5,7 @@ resources:
 - namespace.yml
 - deployment.yml
 - service.yml
+- hpa.yml
 - agents/
 
 images:
