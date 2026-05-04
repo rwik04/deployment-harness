@@ -22,6 +22,23 @@ spec:
           labelSelector:
             matchLabels:
               app: dash
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: capacity-type
+                    operator: In
+                    values:
+                      - spot
+            - weight: 50
+              preference:
+                matchExpressions:
+                  - key: capacity-type
+                    operator: In
+                    values:
+                      - on-demand
       containers:
       - name: dash
         image: dash-service:1.0.0

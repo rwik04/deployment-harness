@@ -25,6 +25,23 @@ spec:
           labelSelector:
             matchLabels:
               app: flash
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: capacity-type
+                    operator: In
+                    values:
+                      - spot
+            - weight: 50
+              preference:
+                matchExpressions:
+                  - key: capacity-type
+                    operator: In
+                    values:
+                      - on-demand
       containers:
         - name: flash
           image: flash-service:1.0.0

@@ -21,6 +21,23 @@ spec:
           labelSelector:
             matchLabels:
               app: modeler
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: capacity-type
+                    operator: In
+                    values:
+                      - spot
+            - weight: 50
+              preference:
+                matchExpressions:
+                  - key: capacity-type
+                    operator: In
+                    values:
+                      - on-demand
       containers:
       - name: modeler
         image: modeler-service:1.0.0
