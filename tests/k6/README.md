@@ -19,6 +19,9 @@ k6/
     modeler.js             POST /api/modeler/chats/{chat_id}/analyze
     flash.js               POST /api/flash/presentations/create + ...
     forecastor.js          POST /api/forecastor/chats/{chat_id}/forecast
+    dash.js                POST /api/dash/.../generate
+    ocr.js                 POST /ocr/deepseek/v1/ocr            (models gateway)
+    reranker.js            POST /reranker/api/v1/rerank          (models gateway)
   docker-compose.yml       InfluxDB + Grafana
   grafana/                 Provisioned datasource + dashboard
 ```
@@ -32,10 +35,17 @@ k6/
 | modeler       | `POST /api/modeler/chats/{chat_id}/analyze`          | Heaviest synchronous agent call: signed-URL resolution for uploaded files, ModelerAgent graph (derive metrics → trend → forecast → recommendations), Supabase persistence, and ClickHouse writer. |
 | flash         | `POST /api/flash/presentations/create` + `GET /api/flash/outlines/stream/{id}` | Mirrors what the UI calls (`UniversalComposer` → `useOutlineStreaming`). Step 1 inserts the presentation row; step 2 is an SSE stream that drives the outline LLM generation and persists the result. The `/presentations/generate` monolith exists but the UI never hits it. Prepare + `presentations/stream` are skipped because they require a hand-curated layout fixture from the workspace TS templates. |
 | forecastor    | `POST /api/forecastor/chats/{chat_id}/forecast`      | SSE streaming entry. Resolves CSV signed URLs, persists a forecastor_conversations row, then proxies an SSE stream from the private Forecastor-Agent service which runs a TSFM model fit + LLM analysis. Stress-tests model fitting throughput, the gateway's stream proxy, and ClickHouse + Supabase writeback. |
+| ocr           | `POST /ocr/deepseek/v1/ocr`                          | Single-image OCR via the DeepSeek wrapper at `models.finaiance.com`. Hits the same path real callers use; latency is dominated by VLM inference. We send a base64-encoded image (override via `OCR_IMAGE_PATH` for representative latency). |
+| reranker      | `POST /reranker/api/v1/rerank`                       | Cross-encoder reranking (`BAAI/bge-reranker-v2-m3` by default). One query, 10 candidate passages per request — matches the typical RAG retrieval shape. Stress-tests the reranker's thread pool and connection-limit middleware. |
 
-All endpoints sit behind the Supabase `AuthenticationMiddleware`, so a
-Bearer JWT is the only auth needed at the edge. Provider keys are
+The agent endpoints sit behind the Supabase `AuthenticationMiddleware`,
+so a Bearer JWT is the only auth needed at the edge. Provider keys are
 fetched server-side from the user's vault using that JWT.
+
+The model endpoints (`ocr`, `reranker`) live behind a separate nginx
+gateway (`models.finaiance.com`) and use a static `API_KEY` configured
+on each service. Pass it as `-e MODELS_API_KEY=<key>`. If the deployed
+service has no API key set, leave `MODELS_API_KEY` unset.
 
 ## Prerequisites
 
@@ -69,6 +79,16 @@ k6 run --out influxdb=http://localhost:8086/k6 \
 # Skip modeler entirely and avoid needing file IDs.
 k6 run -e ENABLED_AGENTS=deepResearch,querier,flash main.js
 
+# Models gateway only — no Supabase JWT needed, but MODELS_API_KEY is.
+# Drop OCR_IMAGE_PATH if you just want to drive the request path with the
+# 1x1 fallback image (latency will not be representative).
+k6 run --out influxdb=http://localhost:8086/k6 \
+  -e ENABLED_AGENTS=ocr,reranker \
+  -e LOAD_PROFILE=models_load \
+  -e MODELS_API_KEY=<api-key> \
+  -e OCR_IMAGE_PATH=./lib/fixtures/ocr-sample.jpg \
+  main.js
+
 # Baseline RPS load with Grafana/InfluxDB output.
 docker compose -f docker-compose.yml up -d
 k6 run --out influxdb=http://localhost:8086/k6 \
@@ -101,6 +121,8 @@ Per-agent SLO targets live next to each scenario:
 | querier       | < 15 s     | < 2 %             |
 | modeler       | < 120 s    | < 2 %             |
 | flash         | < 240 s    | < 2 %             |
+| ocr           | < 30 s     | < 2 %             |
+| reranker      | < 5 s      | < 2 %             |
 | **global**    | —          | < 5 % + >95 % checks pass |
 
 The spec in the task asks for p95 < 3 s; that target is only realistic

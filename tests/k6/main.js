@@ -22,6 +22,8 @@ import modelerScenario, { thresholds as modelerThresholds } from './scenarios/mo
 import flashScenario, { thresholds as flashThresholds } from './scenarios/flash.js';
 import forecastorScenario, { thresholds as forecastorThresholds } from './scenarios/forecastor.js';
 import dashScenario, { thresholds as dashThresholds } from './scenarios/dash.js';
+import ocrScenario, { thresholds as ocrThresholds } from './scenarios/ocr.js';
+import rerankerScenario, { thresholds as rerankerThresholds } from './scenarios/reranker.js';
 
 const AGENT_REGISTRY = {
   deepResearch: { fn: 'runDeepResearch', exec: 'runDeepResearch', thresholds: deepResearchThresholds, scenarioKey: 'deepResearch' },
@@ -30,17 +32,23 @@ const AGENT_REGISTRY = {
   flash:        { fn: 'runFlash',        exec: 'runFlash',        thresholds: flashThresholds,        scenarioKey: 'flash' },
   forecastor:   { fn: 'runForecastor',   exec: 'runForecastor',   thresholds: forecastorThresholds,   scenarioKey: 'forecastor' },
   dash:         { fn: 'runDash',         exec: 'runDash',         thresholds: dashThresholds,         scenarioKey: 'dash' },
+  ocr:          { fn: 'runOcr',          exec: 'runOcr',          thresholds: ocrThresholds,          scenarioKey: 'ocr' },
+  reranker:     { fn: 'runReranker',     exec: 'runReranker',     thresholds: rerankerThresholds,     scenarioKey: 'reranker' },
 };
 
 function buildScenarios() {
   const scenarios = {};
+  const skipped = [];
   for (const agent of ENABLED_AGENTS) {
     const entry = AGENT_REGISTRY[agent];
     if (!entry) {
       throw new Error(`Unknown agent in ENABLED_AGENTS: ${agent}`);
     }
     const profile = profileFor(entry.scenarioKey);
-    if (!profile) continue;
+    if (!profile) {
+      skipped.push(agent);
+      continue;
+    }
 
     if (profile.stages) {
       // ramping-vus: k6 interpolates toward each stage's `target` VU count.
@@ -85,6 +93,18 @@ function buildScenarios() {
       };
     }
   }
+  if (Object.keys(scenarios).length === 0) {
+    const profileName = __ENV.LOAD_PROFILE || 'users10';
+    const skippedNote = skipped.length
+      ? ` (no profile entry for: ${skipped.join(', ')})`
+      : '';
+    throw new Error(
+      `No scenarios match LOAD_PROFILE=${profileName} ∩ ENABLED_AGENTS=${ENABLED_AGENTS.join(',')}${skippedNote}. ` +
+      `Either add agent entries to PROFILES["${profileName}"] in config.js, or pass ` +
+      `-e ENABLED_AGENTS=<comma-list> matching that profile ` +
+      `(e.g. 'ocr,reranker' for models_smoke/models_load/models_stress).`
+    );
+  }
   return scenarios;
 }
 
@@ -121,6 +141,8 @@ export function runModeler(data)      { modelerScenario(data); }
 export function runFlash(data)        { flashScenario(data); }
 export function runForecastor(data)   { forecastorScenario(data); }
 export function runDash(data)         { dashScenario(data); }
+export function runOcr(data)          { ocrScenario(data); }
+export function runReranker(data)     { rerankerScenario(data); }
 
 export function setup() {
   console.log(`[setup] Load profile=${__ENV.LOAD_PROFILE || 'users10'}, agents=${ENABLED_AGENTS.join(',')}`);

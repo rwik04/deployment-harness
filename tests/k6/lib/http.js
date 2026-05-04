@@ -1,7 +1,7 @@
 import http from 'k6/http';
 import { check, fail } from 'k6';
 import { Trend, Counter } from 'k6/metrics';
-import { defaultHeaders, BASE_URL } from '../config.js';
+import { defaultHeaders, BASE_URL, modelsHeaders, MODELS_BASE_URL } from '../config.js';
 
 // Per-agent latency + error metrics. Tags let Grafana slice by agent.
 export const agentLatency = new Trend('agent_latency', true);
@@ -22,6 +22,26 @@ function mergeParams(agentTag, path, defaultTimeout, extraParams) {
 export function postJson(path, body, agentTag, extraParams = {}) {
   const url = `${BASE_URL}${path}`;
   const params = mergeParams(agentTag, path, '240s', extraParams);
+  const res = http.post(url, JSON.stringify(body), params);
+  agentLatency.add(res.timings.duration, { agent: agentTag });
+  if (res.status >= 400 || res.error) {
+    agentErrors.add(1, { agent: agentTag, status: String(res.status) });
+  }
+  return res;
+}
+
+// Variant for the models gateway (OCR / reranker). Uses MODELS_BASE_URL
+// and a different auth scheme (static API key, not Supabase JWT) so we
+// don't pollute the agents helpers with conditional headers.
+export function postJsonModels(path, body, agentTag, extraParams = {}) {
+  const url = `${MODELS_BASE_URL}${path}`;
+  const { headers: extraHeaders, tags: extraTags, ...rest } = extraParams;
+  const params = {
+    timeout: '300s',
+    ...rest,
+    headers: { ...modelsHeaders(), ...(extraHeaders || {}) },
+    tags: { agent: agentTag, endpoint: path, ...(extraTags || {}) },
+  };
   const res = http.post(url, JSON.stringify(body), params);
   agentLatency.add(res.timings.duration, { agent: agentTag });
   if (res.status >= 400 || res.error) {
