@@ -39,7 +39,8 @@ module "eks" {
       max_size     = 1
       desired_size = 1
       labels = {
-        compute_type = "ec2"
+        compute_type    = "ec2"
+        "capacity-type" = "spot"
       }
 
       attach_cluster_primary_security_group = true
@@ -72,7 +73,8 @@ module "eks" {
       max_size     = 1
       desired_size = 1
       labels = {
-        compute_type = "ec2"
+        compute_type    = "ec2"
+        "capacity-type" = "on-demand"
       }
       attach_cluster_primary_security_group = true
 
