@@ -26,3 +26,39 @@ variable "services" {
     "meridian-worker",
   ]
 }
+
+variable "static_site_domain_name" {
+  description = "Primary domain served by the static-site CloudFront distribution."
+  type        = string
+  default     = "finaiance.com"
+}
+
+variable "static_site_subject_alternative_names" {
+  description = "Extra names on the ACM cert / CloudFront aliases for the static site."
+  type        = list(string)
+  default     = ["www.finaiance.com"]
+}
+
+variable "static_site_bucket_name" {
+  description = "Globally unique name for the S3 bucket holding the static site."
+  type        = string
+  default     = "finaiance-com-site"
+}
+
+variable "static_site_index_document" {
+  description = "Default root object served at /."
+  type        = string
+  default     = "index.html"
+}
+
+variable "static_site_error_document" {
+  description = "Page returned for 403/404 origin responses."
+  type        = string
+  default     = "index.html"
+}
+
+variable "static_site_price_class" {
+  description = "CloudFront price class. PriceClass_100 = US/CA/EU only (cheapest)."
+  type        = string
+  default     = "PriceClass_100"
+}
