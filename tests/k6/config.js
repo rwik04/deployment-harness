@@ -117,57 +117,28 @@ export function modelsHeaders() {
   return headers;
 }
 
-// Profiles come in three shapes. main.js picks the executor automatically:
-//   { vus, duration }                         → constant-vus (concurrent users)
-//   { rate, duration, preVUs, maxVUs }        → constant-arrival-rate (target RPS)
-//   { stages: [{target, duration}, ...] }     → ramping-vus (ramp + hold)
-//
-// `users*` profiles simulate a fixed population of concurrent users.
-// `ramp*`  profiles ramp concurrency up and then hold at the peak.
-// `smoke/baseline/stress` profiles drive a target RPS and only grow VUs
-// when latency forces it — so concurrency stays near preVUs unless the
-// server slows down. Use `ramp*` instead when you explicitly want to
-// drive concurrency regardless of server speed.
-//
-// The VU split across agents mirrors realistic product usage (querier
-// is the most-used agent; modeler/flash are heavier but less frequent).
+
 export const PROFILES = {
   default100: {
     querier:      { vus: 30, duration: '5m' },
-    // deepResearch: { vus: 60, duration: '5m' },
+    deepResearch: { vus: 60, duration: '5m' },
     flash:        { vus: 15, duration: '5m' },
     modeler:      { vus: 20, duration: '5m' },
     forecastor:   { vus: 20, duration: '5m' },
     dash:         { vus: 15, duration: '5m' },
-    ocr:          { vus: 5,  duration: '5m' },
-    reranker:     { vus: 10, duration: '5m' },
+    // ocr:          { vus: 10,  duration: '5m' },
+    // reranker:     { vus: 10, duration: '5m' },
   },
 
   default200: {
     querier:      { vus: 60, duration: '5m' },
-    // deepResearch: { vus: 60, duration: '5m' },
+    deepResearch: { vus: 60, duration: '5m' },
     flash:        { vus: 30, duration: '5m' },
     modeler:      { vus: 40, duration: '5m' },
     forecastor:   { vus: 40, duration: '5m' },
     dash:         { vus: 30, duration: '5m' },
     ocr:          { vus: 10, duration: '5m' },
     reranker:     { vus: 20, duration: '5m' },
-  },
-
-  // Model-only profiles: target OCR + /reranker without
-  // touching agents-backend. Use these to benchmark the model gateway
-  // in isolation. Pair with `-e ENABLED_AGENTS=ocr,reranker`.
-  models_smoke: {
-    ocr:      { vus: 1, duration: '2m' },
-    reranker: { vus: 2, duration: '2m' },
-  },
-  models_load: {
-    ocr:      { vus: 8,  duration: '5m' },
-    reranker: { vus: 24, duration: '5m' },
-  },
-  models_stress: {
-    ocr:      { stages: [{ target: 16, duration: '2m' }, { target: 16, duration: '8m' }] },
-    reranker: { stages: [{ target: 64, duration: '2m' }, { target: 64, duration: '8m' }] },
   },
   
   // Ramp from 0 up to N concurrent VUs over 2m, then hold at N for 15m.
