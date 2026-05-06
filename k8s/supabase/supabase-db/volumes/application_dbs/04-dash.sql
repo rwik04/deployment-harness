@@ -290,6 +290,23 @@ CREATE TABLE IF NOT EXISTS dash_dashboard_csv_sources (
     CONSTRAINT display_name_not_empty CHECK (char_length(display_name) > 0)
 );
 
+CREATE TABLE IF NOT EXISTS dash_dashboard_data_sources (
+    dashboard_id uuid NOT NULL REFERENCES dash_dashboards(dashboard_id) ON DELETE CASCADE,
+    storage_file_id uuid NOT NULL REFERENCES public.user_files(id) ON DELETE CASCADE,
+    data_source_id text NOT NULL,
+    display_name text NOT NULL,
+    source_kind text NOT NULL CHECK (source_kind IN ('uploaded', 'derived')),
+    source_data_source_id text,
+    chart_id text,
+    columns jsonb,
+    row_count integer,
+    is_primary boolean DEFAULT false NOT NULL,
+    added_at timestamptz DEFAULT now() NOT NULL,
+    PRIMARY KEY (dashboard_id, data_source_id),
+    CONSTRAINT data_source_id_not_empty CHECK (char_length(data_source_id) > 0),
+    CONSTRAINT data_source_display_name_not_empty CHECK (char_length(display_name) > 0)
+);
+
 -- ============================================================================
 -- INDEXES
 -- ============================================================================
@@ -346,6 +363,10 @@ CREATE INDEX IF NOT EXISTS idx_tasks_running ON dash_generation_tasks(user_id, s
 CREATE INDEX IF NOT EXISTS idx_csv_sources_dashboard ON dash_dashboard_csv_sources(dashboard_id);
 CREATE INDEX IF NOT EXISTS idx_csv_sources_file ON dash_dashboard_csv_sources(file_id);
 CREATE INDEX IF NOT EXISTS idx_csv_sources_primary ON dash_dashboard_csv_sources(dashboard_id, is_primary) WHERE is_primary = true;
+CREATE INDEX IF NOT EXISTS idx_data_sources_dashboard ON dash_dashboard_data_sources(dashboard_id);
+CREATE INDEX IF NOT EXISTS idx_data_sources_file ON dash_dashboard_data_sources(storage_file_id);
+CREATE INDEX IF NOT EXISTS idx_data_sources_kind ON dash_dashboard_data_sources(dashboard_id, source_kind);
+CREATE INDEX IF NOT EXISTS idx_data_sources_primary ON dash_dashboard_data_sources(dashboard_id, is_primary) WHERE is_primary = true;
 
 -- ============================================================================
 -- ROW LEVEL SECURITY (Supabase-safe pattern)
@@ -358,6 +379,7 @@ ALTER TABLE dash_chat_messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE dash_snapshots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE dash_generation_tasks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE dash_dashboard_csv_sources ENABLE ROW LEVEL SECURITY;
+ALTER TABLE dash_dashboard_data_sources ENABLE ROW LEVEL SECURITY;
 
 -- ============================================================================
 -- DASHBOARDS RLS POLICIES
@@ -654,6 +676,62 @@ CREATE POLICY "Dashboard CSV sources delete policy"
         EXISTS (
             SELECT 1 FROM dash_dashboards
             WHERE dashboard_id = dash_dashboard_csv_sources.dashboard_id
+            AND ((select public.get_user_id()) = user_id
+                 OR (select public.get_user_role()) = 'service_role')
+        )
+    );
+
+DROP POLICY IF EXISTS "Dashboard data sources select policy" ON dash_dashboard_data_sources;
+CREATE POLICY "Dashboard data sources select policy"
+    ON dash_dashboard_data_sources FOR SELECT
+    USING (
+        EXISTS (
+            SELECT 1 FROM dash_dashboards
+            WHERE dashboard_id = dash_dashboard_data_sources.dashboard_id
+            AND ((select public.get_user_id()) = user_id
+                 OR (select public.get_user_role()) = 'service_role')
+        )
+    );
+
+DROP POLICY IF EXISTS "Dashboard data sources insert policy" ON dash_dashboard_data_sources;
+CREATE POLICY "Dashboard data sources insert policy"
+    ON dash_dashboard_data_sources FOR INSERT
+    WITH CHECK (
+        EXISTS (
+            SELECT 1 FROM dash_dashboards
+            WHERE dashboard_id = dash_dashboard_data_sources.dashboard_id
+            AND ((select public.get_user_id()) = user_id
+                 OR (select public.get_user_role()) = 'service_role')
+        )
+    );
+
+DROP POLICY IF EXISTS "Dashboard data sources update policy" ON dash_dashboard_data_sources;
+CREATE POLICY "Dashboard data sources update policy"
+    ON dash_dashboard_data_sources FOR UPDATE
+    USING (
+        EXISTS (
+            SELECT 1 FROM dash_dashboards
+            WHERE dashboard_id = dash_dashboard_data_sources.dashboard_id
+            AND ((select public.get_user_id()) = user_id
+                 OR (select public.get_user_role()) = 'service_role')
+        )
+    )
+    WITH CHECK (
+        EXISTS (
+            SELECT 1 FROM dash_dashboards
+            WHERE dashboard_id = dash_dashboard_data_sources.dashboard_id
+            AND ((select public.get_user_id()) = user_id
+                 OR (select public.get_user_role()) = 'service_role')
+        )
+    );
+
+DROP POLICY IF EXISTS "Dashboard data sources delete policy" ON dash_dashboard_data_sources;
+CREATE POLICY "Dashboard data sources delete policy"
+    ON dash_dashboard_data_sources FOR DELETE
+    USING (
+        EXISTS (
+            SELECT 1 FROM dash_dashboards
+            WHERE dashboard_id = dash_dashboard_data_sources.dashboard_id
             AND ((select public.get_user_id()) = user_id
                  OR (select public.get_user_role()) = 'service_role')
         )

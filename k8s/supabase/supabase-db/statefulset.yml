@@ -394,6 +394,9 @@ spec:
           mountPath: /docker-entrypoint-initdb.d/migrations/99-12-narrator.sql
           subPath: 12-narrator.sql
         - name: app-schemas-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-13-meridian.sql
+          subPath: 13-meridian.sql
+        - name: app-schemas-vol
           mountPath: /docker-entrypoint-initdb.d/migrations/99-99-pgrst-reload.sql
           subPath: 99-pgrst_reload.sql
 
