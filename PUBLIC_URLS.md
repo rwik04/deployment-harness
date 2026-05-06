@@ -1,6 +1,6 @@
 # Public URLs
 
-All public hostnames exposed by the Kubernetes cluster, sourced from the `Ingress` resources under [k8s/](k8s/). Every entry below is served by the AWS Load Balancer Controller (`ingressClassName: alb`), `internet-facing` scheme, and joined into a single shared ALB via the `alb.ingress.kubernetes.io/group.name: finaiance-public` annotation. Listeners are HTTP `80` (redirected) and HTTPS `443`; TLS is terminated at the ALB using ACM certificates.
+All public hostnames exposed by the Kubernetes cluster. Most come from `Ingress` resources under [k8s/](k8s/); a few are produced by Helm-chart `ingress` values in [infra/](infra/) (ArgoCD, Grafana). Every entry below is served by the AWS Load Balancer Controller (`ingressClassName: alb`), `internet-facing` scheme, and joined into a single shared ALB via the `alb.ingress.kubernetes.io/group.name: finaiance-public` annotation. Listeners are HTTP `80` (redirected) and HTTPS `443`; TLS is terminated at the ALB using ACM certificates.
 
 ## Overview
 
@@ -14,6 +14,8 @@ All public hostnames exposed by the Kubernetes cluster, sourced from the `Ingres
 | `infisical-aws.finaiance.com` | 40 | `infisical-backend` (infisical) | [k8s/infisical/ingress-alb.yml](k8s/infisical/ingress-alb.yml) |
 | `clickhouse-aws.finaiance.com` | 40 | `clickhouse-service` (clickhouse) | [k8s/clickhouse/ingress-alb.yml](k8s/clickhouse/ingress-alb.yml) |
 | `models-aws.finaiance.com` | 50 | multiple model services (models) | [k8s/models/ingress-alb.yml](k8s/models/ingress-alb.yml) |
+| `argocd.finaiance.com` | _(unset)_ | `argocd-server` (argocd) | [infra/argocd.tf](infra/argocd.tf) |
+| `monitoring.finaiance.com` | _(unset)_ | `prometheus-grafana` (monitoring) | [infra/prometheus.tf](infra/prometheus.tf) |
 
 > `group.order` controls listener-rule ordering on the shared ALB; lower numbers are evaluated first.
 
@@ -99,8 +101,27 @@ Model-serving gateway with per-service path prefixes and ALB URL rewrites. Defin
 
 Health check: `GET /health` (interval 30s, timeout 10s). ACM cert: `arn:aws:acm:us-east-1:548772673111:certificate/e0dd1708-b101-4d15-bd59-17fb0b3d4b60`.
 
+### `argocd.finaiance.com`
+ArgoCD UI / API server. Provisioned by the `argo-cd` Helm chart in [infra/argocd.tf](infra/argocd.tf), which sets `global.domain` and renders an Ingress with `ingressClassName: alb` joined into the shared `finaiance-public` group. The chart runs the server with `server.insecure = true` and ALB `backend-protocol: HTTP`, so TLS terminates at the ALB.
+
+| Path | Backend | Port |
+|---|---|---|
+| `/` (Prefix) | `argocd-server` | 80 |
+
+ACM cert: `arn:aws:acm:us-east-1:548772673111:certificate/f6081d68-3c25-491e-bd5f-250435158974`. This is what auto-syncs every directory under [k8s/](k8s/) — see [k8s/argocd/applicationset.yml](k8s/argocd/applicationset.yml).
+
+### `monitoring.finaiance.com`
+Grafana UI for the `kube-prometheus-stack` (Prometheus + Alertmanager + Grafana + node/kube-state exporters). Provisioned by Helm in [infra/prometheus.tf](infra/prometheus.tf) under the `monitoring` namespace; only Grafana is exposed publicly (Prometheus and Alertmanager stay in-cluster and are scraped via their `ServiceMonitor`s).
+
+| Path | Backend | Port |
+|---|---|---|
+| `/` (Prefix) | `prometheus-grafana` | 80 |
+
+ACM cert: `arn:aws:acm:us-east-1:548772673111:certificate/e0dd1708-b101-4d15-bd59-17fb0b3d4b60` (shared with `models-aws.finaiance.com`). Prometheus retains 15d on a `gp3` PVC; `serviceMonitorSelectorNilUsesHelmValues=false` so any `ServiceMonitor` in the cluster is picked up regardless of release labels.
+
 ## Notes
 
 - **No `Service type: LoadBalancer`**: All public access is through the shared ALB. Confirmed by grepping for `type: LoadBalancer` across [k8s/](k8s/) (no matches).
-- **Internal-only services**: ArgoCD ([k8s/argocd/](k8s/argocd/)), Langfuse ([k8s/langfuse/](k8s/langfuse/)), Redis, Qdrant, Neo4j, MinIO, SMTP, etc. have no Ingress and are reachable only in-cluster (or via `kubectl port-forward`).
+- **Internal-only services**: Langfuse ([k8s/langfuse/](k8s/langfuse/)), Redis, Qdrant, Neo4j, MinIO, SMTP, in-cluster Prometheus / Alertmanager, etc. have no Ingress and are reachable only in-cluster (or via `kubectl port-forward`).
+- **Helm-managed Ingresses**: ArgoCD and Grafana are not under [k8s/](k8s/); their Ingresses come from Helm `values` in [infra/argocd.tf](infra/argocd.tf) and [infra/prometheus.tf](infra/prometheus.tf). To change the host, ACM cert, or annotations, edit the Terraform and `terraform apply`.
 - **AWS account / region**: All certs live in `us-east-1` under account `548772673111`.
