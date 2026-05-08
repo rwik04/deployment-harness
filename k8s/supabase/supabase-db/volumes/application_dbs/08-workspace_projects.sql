@@ -51,7 +51,7 @@ create table if not exists public.workspace_project_artifacts (
   id uuid primary key default gen_random_uuid(),
   project_id uuid not null references public.workspace_projects(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
-  artifact_type text not null check (artifact_type in ('presentation', 'report', 'dashboard', 'document', 'spreadsheet', 'image', 'query_result', 'model_output', 'file')),
+  artifact_type text not null check (artifact_type in ('presentation', 'report', 'dashboard', 'document', 'spreadsheet', 'image', 'query_result', 'model_output', 'orchestration', 'file')),
   title text not null,
   status text not null default 'draft' check (status in ('draft', 'running', 'completed', 'failed', 'archived')),
   source_agent text,
