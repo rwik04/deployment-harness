@@ -116,6 +116,7 @@ CREATE TABLE IF NOT EXISTS public.meridian_activity_events (
   source_agent text,
   orchestration_id text,
   task_id text,
+  parent_task_id text,
   session_id text,
   artifact_id text,
   payload jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -144,6 +145,10 @@ CREATE INDEX IF NOT EXISTS idx_meridian_activity_orchestration_id
 CREATE INDEX IF NOT EXISTS idx_meridian_activity_task_id
   ON public.meridian_activity_events (task_id)
   WHERE task_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_meridian_activity_parent_task_id
+  ON public.meridian_activity_events (parent_task_id)
+  WHERE parent_task_id IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_meridian_activity_event_type
   ON public.meridian_activity_events (event_type);
