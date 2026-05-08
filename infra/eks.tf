@@ -25,7 +25,6 @@ module "eks" {
 
   eks_managed_node_groups = {
 
-    # COMMENTED OUT FOR NOW AS THE USAGE IS TOO LOW
     spot_nodes = {
       ami_type          = "AL2023_ARM_64_STANDARD"
       instance_types    = ["m7g.xlarge"]
@@ -147,6 +146,9 @@ module "eks" {
     }
     aws-ebs-csi-driver = {
       service_account_role_arn = module.ebs_csi_irsa_role.iam_role_arn
+    }
+    aws-efs-csi-driver = {
+      service_account_role_arn = module.efs_csi_irsa_role.iam_role_arn
     }
     kube-proxy = {
     }
