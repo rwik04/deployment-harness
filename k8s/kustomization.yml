@@ -15,6 +15,7 @@ resources:
   - deep-research/
   - querier/
   - enterprise_retreival/
+  - meridian/
   - modeler/
   - models/
   - nvidia-device-plugin/

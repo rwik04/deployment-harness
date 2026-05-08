@@ -1,0 +1,34 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: meridian-api
+  namespace: meridian
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: meridian-worker-manager
+  namespace: meridian
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch", "create", "delete", "patch"]
+  - apiGroups: [""]
+    resources: ["pods/log", "pods/status"]
+    verbs: ["get", "list", "watch"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: meridian-api-worker-manager
+  namespace: meridian
+subjects:
+  - kind: ServiceAccount
+    name: meridian-api
+    namespace: meridian
+roleRef:
+  kind: Role
+  name: meridian-worker-manager
+  apiGroup: rbac.authorization.k8s.io

@@ -1,0 +1,117 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: meridian-api
+  namespace: meridian
+  labels:
+    app: meridian-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: meridian-api
+  template:
+    metadata:
+      labels:
+        app: meridian-api
+    spec:
+      serviceAccountName: meridian-api
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: meridian-api
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: capacity-type
+                    operator: In
+                    values:
+                      - spot
+            - weight: 50
+              preference:
+                matchExpressions:
+                  - key: capacity-type
+                    operator: In
+                    values:
+                      - on-demand
+      containers:
+        - name: meridian-api
+          image: meridian-api:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8008
+              name: http
+          envFrom:
+            - secretRef:
+                name: meridian-secrets
+          env:
+            - name: PORT
+              value: "8008"
+            - name: PROJECTS_DIR
+              value: "/var/projects"
+            - name: HOST_PROJECTS_DIR
+              value: "/var/projects"
+            - name: HOST_SKILLS_DIR
+              value: "/var/skills"
+            - name: HOST_PLUGINS_DIR
+              value: "/var/plugins"
+            - name: AGENTS_BACKEND_URL
+              value: "http://agents-backend-service.agents-backend.svc.cluster.local:8000"
+            - name: WORKER_RUNTIME
+              value: "kubernetes"
+            - name: WORKER_NAMESPACE
+              value: "meridian"
+            - name: WORKER_PROJECTS_CLAIM
+              value: "meridian-projects"
+            - name: WORKER_SERVICE_ACCOUNT
+              value: "meridian-api"
+            - name: MASTER_WORKER_IMAGE
+              valueFrom:
+                configMapKeyRef:
+                  name: meridian-api-config
+                  key: MASTER_WORKER_IMAGE
+          volumeMounts:
+            - name: projects
+              mountPath: /var/projects
+            - name: skills
+              mountPath: /var/skills
+            - name: plugins
+              mountPath: /var/plugins
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 768Mi
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8008
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8008
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+      volumes:
+        - name: projects
+          persistentVolumeClaim:
+            claimName: meridian-projects
+        - name: skills
+          emptyDir: {}
+        - name: plugins
+          emptyDir: {}
