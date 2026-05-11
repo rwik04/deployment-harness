@@ -10,4 +10,4 @@ resources:
 images:
 - name: enterprise-retreival
   newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/enterprise-retreival
-  newTag: sha-80a1c8a
+  newTag: sha-d031511
