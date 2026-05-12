@@ -13,9 +13,9 @@ resources:
 configMapGenerator:
   - name: meridian-api-config
     literals:
-      - MASTER_WORKER_IMAGE=548772673111.dkr.ecr.us-east-1.amazonaws.com/meridian-worker:latest
+      - MASTER_WORKER_IMAGE=548772673111.dkr.ecr.us-east-1.amazonaws.com/meridian-worker:1.3
 
 images:
   - name: meridian-api
     newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/meridian-api
-    newTag: 'latest'
+    newTag: '1.3'
