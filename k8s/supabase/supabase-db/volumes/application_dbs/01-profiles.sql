@@ -398,7 +398,16 @@ create policy "Users can delete own avatar, service_role deletes all"
 -- Reference: https://supabase.com/docs/guides/database/vault
 --
 -- Create provider type enum to avoid hardcoding provider names
-create type public.provider_type as enum ('openai', 'anthropic', 'groq', 'tavily', 'polygon');
+do $$
+begin
+  if not exists (select 1 from pg_type where typname = 'provider_type' and typnamespace = 'public'::regnamespace) then
+    create type public.provider_type as enum ('openai', 'anthropic', 'gemini', 'groq', 'tavily', 'exa', 'polygon', 'excel');
+  end if;
+end $$;
+
+alter type public.provider_type add value if not exists 'gemini';
+alter type public.provider_type add value if not exists 'exa';
+alter type public.provider_type add value if not exists 'excel';
 
 -- Create api_secrets mapping table to link users/providers to vault secrets
 -- This table stores metadata and references to encrypted secrets in vault.secrets

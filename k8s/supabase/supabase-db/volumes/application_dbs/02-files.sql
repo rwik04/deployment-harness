@@ -59,10 +59,37 @@ create table if not exists public.user_files (
   constraint file_name_length check (char_length(file_name) > 0 and char_length(file_name) <= 255)
 );
 
+-- Canonical editor state for cloud-based document and spreadsheet editing.
+-- The binary/object in storage remains the downloadable/exportable artifact,
+-- while this table stores the structured editor model that powers the UI.
+create table if not exists public.file_editor_states (
+  file_id uuid primary key references public.user_files(id) on delete cascade,
+  user_id uuid references auth.users(id) on delete cascade not null,
+  editor_kind text not null,
+  source_format text not null,
+  content jsonb not null default '{}'::jsonb,
+  metadata jsonb not null default '{}'::jsonb,
+  version bigint not null default 1,
+  created_at timestamp with time zone default now() not null,
+  updated_at timestamp with time zone default now() not null,
+
+  constraint file_editor_states_editor_kind_check
+    check (editor_kind in ('document', 'spreadsheet')),
+  constraint file_editor_states_source_format_length
+    check (char_length(source_format) > 0 and char_length(source_format) <= 50),
+  constraint file_editor_states_metadata_object
+    check (jsonb_typeof(metadata) = 'object'),
+  constraint file_editor_states_content_container
+    check (jsonb_typeof(content) in ('object', 'array'))
+);
+
 -- Indexes for performance
 create index if not exists user_files_user_id_idx on public.user_files(user_id);
 create index if not exists user_files_file_type_idx on public.user_files(file_type);
 create index if not exists user_files_created_at_idx on public.user_files(created_at desc);
+create index if not exists file_editor_states_user_id_idx on public.file_editor_states(user_id);
+create index if not exists file_editor_states_editor_kind_idx on public.file_editor_states(editor_kind);
+create index if not exists file_editor_states_updated_at_idx on public.file_editor_states(updated_at desc);
 
 -- Function to update updated_at timestamp
 create or replace function public.handle_user_file_update_timestamp()
@@ -77,6 +104,21 @@ begin
 end;
 $$;
 
+create or replace function public.handle_file_editor_state_update()
+returns trigger
+security definer
+set search_path = ''
+language plpgsql
+as $$
+begin
+  new.updated_at := now();
+  if tg_op = 'UPDATE' then
+    new.version := old.version + 1;
+  end if;
+  return new;
+end;
+$$;
+
 -- Trigger to update timestamp on file update
 drop trigger if exists on_user_file_updated_timestamp on public.user_files;
 create trigger on_user_file_updated_timestamp
@@ -84,8 +126,15 @@ create trigger on_user_file_updated_timestamp
   for each row
   execute function public.handle_user_file_update_timestamp();
 
+drop trigger if exists on_file_editor_state_updated_timestamp on public.file_editor_states;
+create trigger on_file_editor_state_updated_timestamp
+  before update on public.file_editor_states
+  for each row
+  execute function public.handle_file_editor_state_update();
+
 -- Enable Row Level Security
 alter table public.user_files enable row level security;
+alter table public.file_editor_states enable row level security;
 
 
 -- Drop existing policies if they exist (for idempotency)
@@ -93,6 +142,10 @@ drop policy if exists "Users can view own files, service_role views all" on publ
 drop policy if exists "Users can insert own files, service_role inserts all" on public.user_files;
 drop policy if exists "Users can update own files, service_role updates all" on public.user_files;
 drop policy if exists "Users can delete own files, service_role deletes all" on public.user_files;
+drop policy if exists "Users can view own editor states, service_role views all" on public.file_editor_states;
+drop policy if exists "Users can insert own editor states, service_role inserts all" on public.file_editor_states;
+drop policy if exists "Users can update own editor states, service_role updates all" on public.file_editor_states;
+drop policy if exists "Users can delete own editor states, service_role deletes all" on public.file_editor_states;
 
 -- SELECT policy: Users can only see their own files
 create policy "Users can view own files, service_role views all"
@@ -125,6 +178,38 @@ create policy "Users can update own files, service_role updates all"
 -- DELETE policy: Users can only delete their own files
 create policy "Users can delete own files, service_role deletes all"
   on public.user_files for delete
+  using (
+    (select public.get_user_id()) = user_id
+    OR (select public.get_user_role()) = 'service_role'
+  );
+
+create policy "Users can view own editor states, service_role views all"
+  on public.file_editor_states for select
+  using (
+    (select public.get_user_id()) = user_id
+    OR (select public.get_user_role()) = 'service_role'
+  );
+
+create policy "Users can insert own editor states, service_role inserts all"
+  on public.file_editor_states for insert
+  with check (
+    (select public.get_user_id()) = user_id
+    OR (select public.get_user_role()) = 'service_role'
+  );
+
+create policy "Users can update own editor states, service_role updates all"
+  on public.file_editor_states for update
+  using (
+    (select public.get_user_id()) = user_id
+    OR (select public.get_user_role()) = 'service_role'
+  )
+  with check (
+    (select public.get_user_id()) = user_id
+    OR (select public.get_user_role()) = 'service_role'
+  );
+
+create policy "Users can delete own editor states, service_role deletes all"
+  on public.file_editor_states for delete
   using (
     (select public.get_user_id()) = user_id
     OR (select public.get_user_role()) = 'service_role'
