@@ -56,6 +56,8 @@ spec:
               value: "/app_data"
             - name: TEMP_DIRECTORY
               value: "/app_data/tmp"
+            - name: AGENTS_BACKEND_URL
+              value: "http://agents-backend-service.agents-backend.svc.cluster.local:8000"
           envFrom:
             - secretRef:
                 name: flash-secrets
