@@ -2,18 +2,6 @@
 # is referenced from one or more ingresses via
 # `alb.ingress.kubernetes.io/certificate-arn` in k8s/*/ingress-alb.yml.
 #
-# These certs were originally created by hand in the AWS console. To bring
-# them under Terraform without rotating ARNs (which would force every ingress
-# YAML to be updated), import each one before the first apply:
-#
-#   terraform import 'aws_acm_certificate.alb["app_aws"]'                       arn:aws:acm:us-east-1:548772673111:certificate/5ab27b4b-4753-424d-810c-664133f34318
-#   terraform import 'aws_acm_certificate.alb["api_aws"]'                       arn:aws:acm:us-east-1:548772673111:certificate/f773ccae-2f6f-4c19-9abf-b2e5f1265086
-#   terraform import 'aws_acm_certificate.alb["clickhouse_infisical_workspace"]' arn:aws:acm:us-east-1:548772673111:certificate/6063f9cf-0450-4255-ba44-cb172e326f6c
-#   terraform import 'aws_acm_certificate.alb["models_monitoring"]'              arn:aws:acm:us-east-1:548772673111:certificate/e0dd1708-b101-4d15-bd59-17fb0b3d4b60
-#   terraform import 'aws_acm_certificate.alb["supa_aws"]'                       arn:aws:acm:us-east-1:548772673111:certificate/f9828e74-f70e-4657-879a-245de14b69af
-#   terraform import 'aws_acm_certificate.alb["supabasestudio"]'                 arn:aws:acm:us-east-1:548772673111:certificate/88215d99-51b8-4975-925a-a4e49317907d
-#   terraform import 'aws_acm_certificate.alb["argocd"]'                         arn:aws:acm:us-east-1:548772673111:certificate/f6081d68-3c25-491e-bd5f-250435158974
-#
 # Before importing, confirm each cert's actual SAN list matches the map below
 # with: `aws acm describe-certificate --certificate-arn <ARN> \
 #         --query 'Certificate.{Domain:DomainName,SANs:SubjectAlternativeNames}'`.
@@ -26,35 +14,6 @@ locals {
   }
 
   alb_cert_groups = {
-    app_aws = {
-      primary = "app-aws.finaiance.com"
-      sans    = []
-    }
-    api_aws = {
-      primary = "api-aws.finaiance.com"
-      sans    = []
-    }
-    clickhouse_infisical_workspace = {
-      primary = "clickhouse-aws.finaiance.com"
-      sans    = ["infisical-aws.finaiance.com", "workspace-aws.finaiance.com"]
-    }
-    models_monitoring = {
-      primary = "models-aws.finaiance.com"
-      sans    = ["monitoring.finaiance.com"]
-    }
-    supa_aws = {
-      primary = "supa-aws.finaiance.com"
-      sans    = []
-    }
-    supabasestudio = {
-      primary = "supabasestudio.finaiance.com"
-      sans    = []
-    }
-    argocd = {
-      primary = "argocd.finaiance.com"
-      sans    = []
-    }
-
     app = {
       primary = "app.finaiance.com"
       sans    = []
@@ -63,7 +22,7 @@ locals {
       primary = "api.finaiance.com"
       sans    = []
     }
-    clickhouse_infisical_workspace_bare = {
+    clickhouse_infisical_workspace = {
       primary = "clickhouse.finaiance.com"
       sans    = ["infisical.finaiance.com", "workspace.finaiance.com"]
     }
@@ -74,6 +33,32 @@ locals {
     supa = {
       primary = "supa.finaiance.com"
       sans    = []
+    }
+    supabasestudio = {
+      primary = "supabasestudio.finaiance.com"
+      sans    = []
+    }
+    argocd = {
+      primary = "argocd.finaiance.com"
+      sans    = []
+    }
+    # Original cert was issued as `models-aws` + `monitoring`. Kept that
+    # shape to preserve the ARN; the `models-aws` SAN is unused but its
+    # validation CNAME stays in Route 53 so renewal succeeds.
+    monitoring = {
+      primary = "models-aws.finaiance.com"
+      sans    = ["monitoring.finaiance.com"]
+    }
+
+    # Legacy `-aws` cert retained for Infisical (which stays on the `-aws`
+    # hostname because every ESO ClusterSecretStore.hostAPI points there and
+    # Infisical's own SITE_URL/HOST is set to `-aws`). The cert keeps its
+    # original primary + SANs to preserve the ARN — `clickhouse-aws` and
+    # `workspace-aws` are no longer routed to but their validation CNAMEs
+    # remain in Route 53 so ACM auto-renewal still succeeds.
+    infisical_aws = {
+      primary = "clickhouse-aws.finaiance.com"
+      sans    = ["infisical-aws.finaiance.com", "workspace-aws.finaiance.com"]
     }
   }
 }

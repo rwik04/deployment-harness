@@ -95,24 +95,17 @@ locals {
   # Service hostnames served by the shared ALB. New ingresses on the
   # `finaiance-public` group only need a line added here.
   alb_service_hosts = toset([
-    "app-aws.finaiance.com",
-    "api-aws.finaiance.com",
-    "workspace-aws.finaiance.com",
-    "supa-aws.finaiance.com",
-    "supabasestudio.finaiance.com",
-    "infisical-aws.finaiance.com",
-    "clickhouse-aws.finaiance.com",
-    "models-aws.finaiance.com",
-    "argocd.finaiance.com",
-    "monitoring.finaiance.com",
-
     "app.finaiance.com",
     "api.finaiance.com",
     "workspace.finaiance.com",
     "supa.finaiance.com",
+    "supabasestudio.finaiance.com",
     "infisical.finaiance.com",
+    "infisical-aws.finaiance.com",
     "clickhouse.finaiance.com",
     "models.finaiance.com",
+    "argocd.finaiance.com",
+    "monitoring.finaiance.com",
   ])
 
 }
