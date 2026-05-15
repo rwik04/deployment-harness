@@ -9,21 +9,11 @@ metadata:
     alb.ingress.kubernetes.io/scheme: internet-facing
     alb.ingress.kubernetes.io/target-type: ip
     alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS":443}]'
-    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:548772673111:certificate/6063f9cf-0450-4255-ba44-cb172e326f6c,arn:aws:acm:us-east-1:548772673111:certificate/7549a713-f0a7-47dd-b225-d348c5c81d6d
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:548772673111:certificate/7549a713-f0a7-47dd-b225-d348c5c81d6d
     alb.ingress.kubernetes.io/ssl-redirect: "443"
 spec:
   ingressClassName: alb
   rules:
-    - host: clickhouse-aws.finaiance.com
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: clickhouse-service
-                port:
-                  number: 8123
     - host: clickhouse.finaiance.com
       http:
         paths:

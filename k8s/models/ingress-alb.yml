@@ -9,7 +9,7 @@ metadata:
     alb.ingress.kubernetes.io/scheme: internet-facing
     alb.ingress.kubernetes.io/target-type: ip
     alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS":443}]'
-    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:548772673111:certificate/e0dd1708-b101-4d15-bd59-17fb0b3d4b60,arn:aws:acm:us-east-1:548772673111:certificate/5f39da0b-80ba-43e8-856e-fc1371f87d53
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:548772673111:certificate/5f39da0b-80ba-43e8-856e-fc1371f87d53
     alb.ingress.kubernetes.io/ssl-redirect: "443"
     alb.ingress.kubernetes.io/healthcheck-path: /health
     alb.ingress.kubernetes.io/healthcheck-interval-seconds: "30"
@@ -63,30 +63,6 @@ metadata:
 spec:
   ingressClassName: alb
   rules:
-    - host: models-aws.finaiance.com
-      http:
-        paths:
-          - path: /stt/
-            pathType: Prefix
-            backend:
-              service:
-                name: stt-service
-                port:
-                  number: 8000
-          - path: /reranker/
-            pathType: Prefix
-            backend:
-              service:
-                name: reranker-service
-                port:
-                  number: 8787
-          - path: /ocr/deepseek/
-            pathType: Prefix
-            backend:
-              service:
-                name: ocr-service
-                port:
-                  number: 8000
     - host: models.finaiance.com
       http:
         paths:
