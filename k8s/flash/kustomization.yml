@@ -12,4 +12,4 @@ resources:
 images:
 - name: flash-service
   newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/flash-service
-  newTag: sha-b47fb8a
+  newTag: sha-b1c6acf
