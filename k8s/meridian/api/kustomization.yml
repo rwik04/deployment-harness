@@ -9,7 +9,7 @@ resources:
   - hpa.yml
 configMapGenerator:
   - literals:
-      - MASTER_WORKER_IMAGE=548772673111.dkr.ecr.us-east-1.amazonaws.com/meridian-worker:sha-b7e2525
+      - MASTER_WORKER_IMAGE=548772673111.dkr.ecr.us-east-1.amazonaws.com/meridian-worker:sha-5f4e26d
     name: meridian-api-config
 images:
   - name: meridian-api
