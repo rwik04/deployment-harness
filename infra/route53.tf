@@ -105,6 +105,14 @@ locals {
     "models-aws.finaiance.com",
     "argocd.finaiance.com",
     "monitoring.finaiance.com",
+
+    "app.finaiance.com",
+    "api.finaiance.com",
+    "workspace.finaiance.com",
+    "supa.finaiance.com",
+    "infisical.finaiance.com",
+    "clickhouse.finaiance.com",
+    "models.finaiance.com",
   ])
 
 }

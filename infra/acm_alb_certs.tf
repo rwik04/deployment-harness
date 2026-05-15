@@ -54,6 +54,27 @@ locals {
       primary = "argocd.finaiance.com"
       sans    = []
     }
+
+    app = {
+      primary = "app.finaiance.com"
+      sans    = []
+    }
+    api = {
+      primary = "api.finaiance.com"
+      sans    = []
+    }
+    clickhouse_infisical_workspace_bare = {
+      primary = "clickhouse.finaiance.com"
+      sans    = ["infisical.finaiance.com", "workspace.finaiance.com"]
+    }
+    models = {
+      primary = "models.finaiance.com"
+      sans    = []
+    }
+    supa = {
+      primary = "supa.finaiance.com"
+      sans    = []
+    }
   }
 }
 
