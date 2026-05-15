@@ -163,6 +163,8 @@ resource "aws_route53_record" "google_mx" {
   ]
 }
 
+# DKIM exceeds the 255-char DNS character-string limit, so it must be stored
+# as a single TXT record with two quoted chunks. Resolvers concatenate them.
 resource "aws_route53_record" "google_dkim" {
   zone_id = aws_route53_zone.finaiance_com.zone_id
   name    = "google._domainkey.finaiance.com"
@@ -170,7 +172,7 @@ resource "aws_route53_record" "google_dkim" {
   ttl     = 3600
 
   records = [
-    "v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAx/9W2wpzD/SZHmTWbF3dsVHDbYpP9rU0ui9if+Dcz6EMZ43bp4Yag01/2/AAAlRW8QnuV95D4+9o47YhIZ8CGxMRJdeRn0MyERy2T2QxGbh2o7kLSedk9V73Bwt1Iav7POj7kcAwk6HYDjOIuiDb43vdYd7dk7Ox3pv1QD5JJS2tA/5siMg7sxz0eLXe0szi84QI2kV4irI+pV0SNXaNAeU02+e6zIAxQzdOEXuDVPV/T22VQRCaiNilnJv1Kyea4yRAxYs9hcAtsLPr05qwRsJ2dov8Dcc8YisNc9pIa5wylpJ6x2nNixhxGAgHGUt/ZlnTsPm7Mh++ATlgKWnPOwIDAQAB",
+    "v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAx/9W2wpzD/SZHmTWbF3dsVHDbYpP9rU0ui9if+Dcz6EMZ43bp4Yag01/2/AAAlRW8QnuV95D4+9o47YhIZ8CGxMRJdeRn0MyERy2T2QxGbh2o7kLSedk9V73Bwt1Iav7POj7kcAwk6HYDjOIuiDb43vdYd7dk7Ox3pv1QD5J\" \"JS2tA/5siMg7sxz0eLXe0szi84QI2kV4irI+pV0SNXaNAeU02+e6zIAxQzdOEXuDVPV/T22VQRCaiNilnJv1Kyea4yRAxYs9hcAtsLPr05qwRsJ2dov8Dcc8YisNc9pIa5wylpJ6x2nNixhxGAgHGUt/ZlnTsPm7Mh++ATlgKWnPOwIDAQAB",
   ]
 }
 

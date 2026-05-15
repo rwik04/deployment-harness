@@ -8,7 +8,7 @@
 #
 #   terraform import 'aws_acm_certificate.alb["app_aws"]'                       arn:aws:acm:us-east-1:548772673111:certificate/5ab27b4b-4753-424d-810c-664133f34318
 #   terraform import 'aws_acm_certificate.alb["api_aws"]'                       arn:aws:acm:us-east-1:548772673111:certificate/f773ccae-2f6f-4c19-9abf-b2e5f1265086
-#   terraform import 'aws_acm_certificate.alb["workspace_infisical_clickhouse"]' arn:aws:acm:us-east-1:548772673111:certificate/6063f9cf-0450-4255-ba44-cb172e326f6c
+#   terraform import 'aws_acm_certificate.alb["clickhouse_infisical_workspace"]' arn:aws:acm:us-east-1:548772673111:certificate/6063f9cf-0450-4255-ba44-cb172e326f6c
 #   terraform import 'aws_acm_certificate.alb["models_monitoring"]'              arn:aws:acm:us-east-1:548772673111:certificate/e0dd1708-b101-4d15-bd59-17fb0b3d4b60
 #   terraform import 'aws_acm_certificate.alb["supa_aws"]'                       arn:aws:acm:us-east-1:548772673111:certificate/f9828e74-f70e-4657-879a-245de14b69af
 #   terraform import 'aws_acm_certificate.alb["supabasestudio"]'                 arn:aws:acm:us-east-1:548772673111:certificate/88215d99-51b8-4975-925a-a4e49317907d
@@ -34,9 +34,9 @@ locals {
       primary = "api-aws.finaiance.com"
       sans    = []
     }
-    workspace_infisical_clickhouse = {
-      primary = "workspace-aws.finaiance.com"
-      sans    = ["infisical-aws.finaiance.com", "clickhouse-aws.finaiance.com"]
+    clickhouse_infisical_workspace = {
+      primary = "clickhouse-aws.finaiance.com"
+      sans    = ["infisical-aws.finaiance.com", "workspace-aws.finaiance.com"]
     }
     models_monitoring = {
       primary = "models-aws.finaiance.com"
