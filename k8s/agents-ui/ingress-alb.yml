@@ -9,12 +9,22 @@ metadata:
     alb.ingress.kubernetes.io/scheme: internet-facing
     alb.ingress.kubernetes.io/target-type: ip
     alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS":443}]'
-    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:548772673111:certificate/5ab27b4b-4753-424d-810c-664133f34318
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:548772673111:certificate/5ab27b4b-4753-424d-810c-664133f34318,arn:aws:acm:us-east-1:548772673111:certificate/cb742bc7-3105-448e-9544-e24b2f0fd7fa
     alb.ingress.kubernetes.io/ssl-redirect: "443"
 spec:
   ingressClassName: alb
   rules:
     - host: app-aws.finaiance.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: agents-ui
+                port:
+                  number: 3000
+    - host: app.finaiance.com
       http:
         paths:
           - path: /

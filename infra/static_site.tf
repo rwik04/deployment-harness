@@ -78,11 +78,9 @@ resource "aws_acm_certificate" "static_site" {
   }
 }
 
-# DNS lives in DigitalOcean, so Terraform cannot create the validation
-# records. With validation_record_fqdns omitted, this resource just polls
-# ACM until the cert is ISSUED — that is the window to add CNAMEs in DO.
 resource "aws_acm_certificate_validation" "static_site" {
-  certificate_arn = aws_acm_certificate.static_site.arn
+  certificate_arn         = aws_acm_certificate.static_site.arn
+  validation_record_fqdns = [for r in aws_route53_record.static_site_cert_validation : r.fqdn]
 
   timeouts {
     create = "60m"
@@ -171,22 +169,11 @@ output "static_site_distribution_id" {
 }
 
 output "static_site_cloudfront_domain_name" {
-  description = "CloudFront domain. Point your DigitalOcean CNAME at this value."
+  description = "CloudFront domain backing the apex + www Route 53 ALIAS records."
   value       = aws_cloudfront_distribution.static_site.domain_name
 }
 
 output "static_site_acm_certificate_arn" {
   description = "ARN of the ACM certificate used by the distribution."
   value       = aws_acm_certificate.static_site.arn
-}
-
-output "static_site_acm_validation_records" {
-  description = "Add each of these as a CNAME record in DigitalOcean while terraform apply waits."
-  value = [
-    for opt in aws_acm_certificate.static_site.domain_validation_options : {
-      name  = opt.resource_record_name
-      type  = opt.resource_record_type
-      value = opt.resource_record_value
-    }
-  ]
 }
