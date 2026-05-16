@@ -12,3 +12,7 @@ spec:
       targetPort: 8000
       name: http
   type: ClusterIP
+  sessionAffinity: ClientIP
+  sessionAffinityConfig:
+    clientIP:
+      timeoutSeconds: 3600
