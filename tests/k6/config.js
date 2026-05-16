@@ -5,12 +5,13 @@ import encoding from 'k6/encoding';
 
 const env = (key, fallback) => (__ENV[key] !== undefined && __ENV[key] !== '' ? __ENV[key] : fallback);
 
-export const BASE_URL = env('BASE_URL', 'https://api-aws.finaiance.com').replace(/\/+$/, '');
+export const BASE_URL = env('BASE_URL', 'https://api.finaiance.com').replace(/\/+$/, '');
 
-// Models gateway (DeepSeek OCR + Reranker). Default host is the AWS ALB
-// (models-aws); nginx on models.finaiance.com uses a different OCR prefix — see
-// OCR_PATH_PREFIX. Auth is a static API key (Bearer), not the Supabase JWT.
-export const MODELS_BASE_URL = env('MODELS_BASE_URL', 'https://models-aws.finaiance.com').replace(/\/+$/, '');
+// Models gateway (DeepSeek OCR + Reranker). Default host is the shared ALB
+// (models.finaiance.com); nginx on a separate gateway uses a different OCR
+// prefix — see OCR_PATH_PREFIX. Auth is a static API key (Bearer), not the
+// Supabase JWT.
+export const MODELS_BASE_URL = env('MODELS_BASE_URL', 'https://models.finaiance.com').replace(/\/+$/, '');
 
 // OCR URL prefix after MODELS_BASE_URL. AWS ALB (k8s/models/ingress-alb.yml)
 // rewrites ^/ocr/deepseek/ocr/(.*) → /$1 at the pod, so callers must use
