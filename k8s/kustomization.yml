@@ -14,7 +14,7 @@ resources:
   - dash/
   - deep-research/
   - querier/
-  - enterprise_retreival/
+  - enterprise-retreival/
   - meridian/
   - modeler/
   - models/
