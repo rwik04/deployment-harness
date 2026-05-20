@@ -1,0 +1,226 @@
+-- ============================================================================
+-- AGENT TOOL PERMISSIONS — PRODUCTION DATABASE SCHEMA
+-- Target: Supabase / PostgreSQL
+-- Safe to run from scratch
+-- ============================================================================
+-- Tracks how autonomously the agent is allowed to use each tool.
+--
+--   agent_tool_connectors   — admin-managed: groups of related tools (Gmail, OneDrive, …)
+--   agent_tools             — admin-managed: one row per tool; owns description + default
+--   agent_tool_permissions  — per-user "answers"; absence of a row means use the tool's
+--                             default_permission from agent_tools.
+-- ============================================================================
+
+BEGIN;
+
+-- ============================================================================
+-- EXTENSIONS
+-- ============================================================================
+
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- ============================================================================
+-- 1. CATALOG: CONNECTORS
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.agent_tool_connectors (
+  id           text PRIMARY KEY,                            -- e.g. "gmail"
+  name         text NOT NULL,                                -- e.g. "Gmail"
+  caption      text NOT NULL,                                -- shown under the name in the UI
+  icon         text NOT NULL,                                -- string hint → Lucide icon on the frontend
+  sort_order   int  NOT NULL DEFAULT 0,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  updated_at   timestamptz NOT NULL DEFAULT now()
+);
+
+-- ============================================================================
+-- 2. CATALOG: TOOLS
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.agent_tools (
+  id                  text PRIMARY KEY,                     -- e.g. "gmail.send_email" — FK target for permissions
+  connector_id        text NOT NULL REFERENCES public.agent_tool_connectors(id) ON DELETE CASCADE,
+  name                text NOT NULL,                         -- function-style name shown in UI ("send_email")
+  category            text NOT NULL CHECK (category IN ('read','write','destructive')),
+  description         text NOT NULL,                         -- tool's purpose; used by future LLM/agent integration
+  default_permission  text NOT NULL CHECK (default_permission IN ('auto','approval','disabled')),
+  sort_order          int  NOT NULL DEFAULT 0,
+  created_at          timestamptz NOT NULL DEFAULT now(),
+  updated_at          timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_agent_tools_connector ON public.agent_tools(connector_id);
+
+-- ============================================================================
+-- 3. USER ANSWERS
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.agent_tool_permissions (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id      uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  tool_key     text NOT NULL REFERENCES public.agent_tools(id) ON DELETE CASCADE,
+  permission   text NOT NULL CHECK (permission IN ('auto','approval','disabled')),
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  updated_at   timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, tool_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_atp_user_id   ON public.agent_tool_permissions(user_id);
+CREATE INDEX IF NOT EXISTS idx_atp_user_tool ON public.agent_tool_permissions(user_id, tool_key);
+
+-- ============================================================================
+-- 4. UPDATED_AT TRIGGERS (per-table function, matches the convention used by
+--    02-files.sql)
+-- ============================================================================
+
+CREATE OR REPLACE FUNCTION public.handle_agent_tool_connectors_update_timestamp()
+RETURNS trigger
+SECURITY DEFINER
+SET search_path = ''
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  NEW.updated_at := now();
+  RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.handle_agent_tools_update_timestamp()
+RETURNS trigger
+SECURITY DEFINER
+SET search_path = ''
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  NEW.updated_at := now();
+  RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.handle_agent_tool_permissions_update_timestamp()
+RETURNS trigger
+SECURITY DEFINER
+SET search_path = ''
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  NEW.updated_at := now();
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS on_agent_tool_connectors_updated_timestamp ON public.agent_tool_connectors;
+CREATE TRIGGER on_agent_tool_connectors_updated_timestamp
+  BEFORE UPDATE ON public.agent_tool_connectors
+  FOR EACH ROW EXECUTE FUNCTION public.handle_agent_tool_connectors_update_timestamp();
+
+DROP TRIGGER IF EXISTS on_agent_tools_updated_timestamp ON public.agent_tools;
+CREATE TRIGGER on_agent_tools_updated_timestamp
+  BEFORE UPDATE ON public.agent_tools
+  FOR EACH ROW EXECUTE FUNCTION public.handle_agent_tools_update_timestamp();
+
+DROP TRIGGER IF EXISTS on_agent_tool_permissions_updated_timestamp ON public.agent_tool_permissions;
+CREATE TRIGGER on_agent_tool_permissions_updated_timestamp
+  BEFORE UPDATE ON public.agent_tool_permissions
+  FOR EACH ROW EXECUTE FUNCTION public.handle_agent_tool_permissions_update_timestamp();
+
+-- ============================================================================
+-- 5. ROW-LEVEL SECURITY
+-- ============================================================================
+
+-- Catalog: readable by any signed-in user; writes happen via the backend's service role.
+ALTER TABLE public.agent_tool_connectors ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.agent_tools           ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS atc_read_authenticated ON public.agent_tool_connectors;
+CREATE POLICY atc_read_authenticated ON public.agent_tool_connectors
+  FOR SELECT TO authenticated USING (true);
+
+DROP POLICY IF EXISTS ats_read_authenticated ON public.agent_tools;
+CREATE POLICY ats_read_authenticated ON public.agent_tools
+  FOR SELECT TO authenticated USING (true);
+
+-- User answers: each user sees / mutates only their own rows.
+ALTER TABLE public.agent_tool_permissions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS atp_select_own ON public.agent_tool_permissions;
+CREATE POLICY atp_select_own ON public.agent_tool_permissions
+  FOR SELECT USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS atp_insert_own ON public.agent_tool_permissions;
+CREATE POLICY atp_insert_own ON public.agent_tool_permissions
+  FOR INSERT WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS atp_update_own ON public.agent_tool_permissions;
+CREATE POLICY atp_update_own ON public.agent_tool_permissions
+  FOR UPDATE USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS atp_delete_own ON public.agent_tool_permissions;
+CREATE POLICY atp_delete_own ON public.agent_tool_permissions
+  FOR DELETE USING (auth.uid() = user_id);
+
+-- ============================================================================
+-- 6. SEED: CONNECTORS
+-- ============================================================================
+
+INSERT INTO public.agent_tool_connectors (id, name, caption, icon, sort_order) VALUES
+  ('google-calendar',    'Google Calendar',  'Read calendars, schedule events.',     'calendar',    10),
+  ('gmail',              'Gmail',            'Read threads and send mail.',          'inbox',       20),
+  ('onedrive',           'OneDrive',         'Browse and update files.',             'hard-drive',  30),
+  ('microsoft-calendar', 'Outlook Calendar', 'Read calendars, create events.',       'calendar',    40),
+  ('outlook-mail',       'Outlook Mail',     'Read inbox, send mail.',               'inbox',       50),
+  ('contacts',           'Contacts',         'Read and create contacts.',            'users-round', 60),
+  ('teams',              'Microsoft Teams',  'Read personal chats, send messages.',  'users',       70)
+ON CONFLICT (id) DO UPDATE SET
+  name       = EXCLUDED.name,
+  caption    = EXCLUDED.caption,
+  icon       = EXCLUDED.icon,
+  sort_order = EXCLUDED.sort_order;
+
+-- ============================================================================
+-- 7. SEED: TOOLS
+-- ============================================================================
+
+INSERT INTO public.agent_tools (id, connector_id, name, category, description, default_permission, sort_order) VALUES
+  ('gcal.list_events',         'google-calendar',    'list_events',         'read',        'List Google Calendar events within an optional date range.',                'auto',     10),
+  ('gcal.get_event',           'google-calendar',    'get_event',           'read',        'Fetch a single Google Calendar event by id.',                              'auto',     20),
+  ('gcal.create_event',        'google-calendar',    'create_event',        'write',       'Create a new Google Calendar event on the user''s calendar.',              'approval', 30),
+  ('gcal.update_event',        'google-calendar',    'update_event',        'write',       'Update an existing Google Calendar event.',                                'approval', 40),
+  ('gcal.delete_event',        'google-calendar',    'delete_event',        'destructive', 'Permanently delete a Google Calendar event.',                              'approval', 50),
+
+  ('gmail.list_messages',      'gmail',              'list_messages',       'read',        'List Gmail messages or threads, optionally filtered by query or label.',   'auto',     10),
+  ('gmail.get_message',        'gmail',              'get_message',         'read',        'Fetch the full contents of a single Gmail message.',                       'auto',     20),
+  ('gmail.send_email',         'gmail',              'send_email',          'write',       'Compose and send an email on the user''s behalf.',                         'approval', 30),
+  ('gmail.delete_message',     'gmail',              'delete_message',      'destructive', 'Permanently delete a Gmail message thread.',                               'disabled', 40),
+
+  ('onedrive.list_files',      'onedrive',           'list_files',          'read',        'List files and folders in OneDrive, optionally scoped to a folder.',       'auto',     10),
+  ('onedrive.search_files',    'onedrive',           'search_files',        'read',        'Full-text search across OneDrive items.',                                  'auto',     20),
+  ('onedrive.download_file',   'onedrive',           'download_file',       'read',        'Download the raw contents of a OneDrive file.',                            'auto',     30),
+  ('onedrive.create_folder',   'onedrive',           'create_folder',       'write',       'Create a new folder in OneDrive.',                                         'approval', 40),
+
+  ('mscal.list_events',        'microsoft-calendar', 'list_events',         'read',        'List Microsoft Calendar events, optionally within a date range.',          'auto',     10),
+  ('mscal.get_event',          'microsoft-calendar', 'get_event',           'read',        'Fetch a single Microsoft Calendar event by id.',                           'auto',     20),
+  ('mscal.create_event',       'microsoft-calendar', 'create_event',        'write',       'Create a new event on the user''s Microsoft Calendar.',                    'approval', 30),
+
+  ('msmail.list_messages',     'outlook-mail',       'list_messages',       'read',        'List Outlook messages from the inbox or a named folder.',                  'auto',     10),
+  ('msmail.get_message',       'outlook-mail',       'get_message',         'read',        'Fetch the full contents of a single Outlook message.',                     'auto',     20),
+  ('msmail.send_message',      'outlook-mail',       'send_message',        'write',       'Send an email through the user''s Outlook mailbox.',                       'approval', 30),
+
+  ('contacts.list_contacts',   'contacts',           'list_contacts',       'read',        'List the user''s address-book contacts.',                                  'auto',     10),
+  ('contacts.get_contact',     'contacts',           'get_contact',         'read',        'Fetch a single contact by id.',                                            'auto',     20),
+  ('contacts.create_contact',  'contacts',           'create_contact',      'write',       'Create a new contact in the address book.',                                'approval', 30),
+
+  ('teams.list_chats',         'teams',              'list_chats',          'read',        'List the user''s Microsoft Teams chats.',                                  'auto',     10),
+  ('teams.get_chat',           'teams',              'get_chat',            'read',        'Fetch a single Teams chat by id.',                                         'auto',     20),
+  ('teams.list_chat_messages', 'teams',              'list_chat_messages',  'read',        'List messages in a Teams chat.',                                           'auto',     30),
+  ('teams.get_chat_message',   'teams',              'get_chat_message',    'read',        'Fetch a single message from a Teams chat.',                                'auto',     40),
+  ('teams.send_chat_message',  'teams',              'send_chat_message',   'write',       'Send a message to a Teams chat.',                                          'approval', 50)
+ON CONFLICT (id) DO UPDATE SET
+  connector_id       = EXCLUDED.connector_id,
+  name               = EXCLUDED.name,
+  category           = EXCLUDED.category,
+  description        = EXCLUDED.description,
+  default_permission = EXCLUDED.default_permission,
+  sort_order         = EXCLUDED.sort_order;
+
+COMMIT;

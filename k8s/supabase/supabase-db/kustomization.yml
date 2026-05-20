@@ -35,6 +35,7 @@ configMapGenerator:
       - volumes/application_dbs/11-modeler.sql
       - volumes/application_dbs/12-narrator.sql
       - volumes/application_dbs/13-meridian.sql
+      - volumes/application_dbs/14-agent_tool_permissions.sql
       - volumes/application_dbs/99-pgrst_reload.sql
       - volumes/application_dbs/extensions.sql
 
