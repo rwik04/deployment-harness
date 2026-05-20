@@ -15,6 +15,7 @@ spec:
       labels:
         app: sandbox
     spec:
+      serviceAccountName: sandbox
       containers:
         - name: sandbox
           image: sandbox-service:1.0.0
@@ -32,6 +33,12 @@ spec:
               value: "9000"
             - name: SANDBOX_TEMP_DIR
               value: "/root/.sandbox_executions"
+            - name: SANDBOX_BACKEND
+              value: "kubernetes"
+            - name: SANDBOX_NAMESPACE
+              value: "sandbox"
+            - name: SANDBOX_EXECUTOR_IMAGE
+              value: "548772673111.dkr.ecr.us-east-1.amazonaws.com/sandbox-executor:base"
             - name: PYTHONUNBUFFERED
               value: "1"
             - name: PIP_NO_CACHE_DIR

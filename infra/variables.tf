@@ -12,6 +12,7 @@ variable "services" {
     "forecastor-service",
     "forecastor-agent",
     "sandbox-service",
+    "sandbox-executor",
     "modeler-service",
     "enterprise-retreival",
     "workspace",

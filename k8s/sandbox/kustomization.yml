@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
 - namespace.yml
 - secret-store.yml
+- rbac.yml
 - deployment.yml
 - service.yml
 
