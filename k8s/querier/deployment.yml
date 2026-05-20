@@ -96,6 +96,16 @@ spec:
             secretKeyRef:
               name: querier-secrets
               key: OPENAI_API_KEY
+        - name: SANDBOX_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: querier-secrets
+              key: SANDBOX_API_KEY
+        - name: SANDBOX_SERVICE_URL
+          valueFrom:
+            secretKeyRef:
+              name: querier-secrets
+              key: SANDBOX_SERVICE_URL
         - name: TOOLBOX_URL
           valueFrom:
             secretKeyRef:
