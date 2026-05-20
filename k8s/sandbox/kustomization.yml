@@ -11,4 +11,4 @@ resources:
 images:
 - name: sandbox-service
   newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/sandbox-service
-  newTag: sha-01af457
+  newTag: sha-02de04d
