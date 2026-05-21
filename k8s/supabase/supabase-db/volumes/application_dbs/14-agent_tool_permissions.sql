@@ -169,8 +169,9 @@ INSERT INTO public.agent_tool_connectors (id, name, caption, icon, sort_order) V
   ('onedrive',           'OneDrive',         'Browse and update files.',             'hard-drive',  30),
   ('microsoft-calendar', 'Outlook Calendar', 'Read calendars, create events.',       'calendar',    40),
   ('outlook-mail',       'Outlook Mail',     'Read inbox, send mail.',               'inbox',       50),
-  ('contacts',           'Contacts',         'Read and create contacts.',            'users-round', 60),
-  ('teams',              'Microsoft Teams',  'Read personal chats, send messages.',  'users',       70)
+  ('contacts',           'Contacts',         'Read and create contacts.',            'users-round',    60),
+  ('teams',              'Microsoft Teams',  'Read personal chats, send messages.',  'users',          70),
+  ('slack',              'Slack',            'Read channels, post messages.',        'message-square', 80)
 ON CONFLICT (id) DO UPDATE SET
   name       = EXCLUDED.name,
   caption    = EXCLUDED.caption,
@@ -214,7 +215,14 @@ INSERT INTO public.agent_tools (id, connector_id, name, category, description, d
   ('teams.get_chat',           'teams',              'get_chat',            'read',        'Fetch a single Teams chat by id.',                                         'auto',     20),
   ('teams.list_chat_messages', 'teams',              'list_chat_messages',  'read',        'List messages in a Teams chat.',                                           'auto',     30),
   ('teams.get_chat_message',   'teams',              'get_chat_message',    'read',        'Fetch a single message from a Teams chat.',                                'auto',     40),
-  ('teams.send_chat_message',  'teams',              'send_chat_message',   'write',       'Send a message to a Teams chat.',                                          'approval', 50)
+  ('teams.send_chat_message',  'teams',              'send_chat_message',   'write',       'Send a message to a Teams chat.',                                          'approval', 50),
+
+  ('slack.list_channels',         'slack', 'list_channels',         'read',  'List public channels in the connected Slack workspace.',                                 'auto',     10),
+  ('slack.list_channel_messages', 'slack', 'list_channel_messages', 'read',  'Read past messages in a public Slack channel (requires channels:history).',              'auto',     20),
+  ('slack.list_users',            'slack', 'list_users',            'read',  'List members of the Slack workspace.',                                                   'auto',     30),
+  ('slack.get_user',              'slack', 'get_user',              'read',  'Fetch a Slack user''s profile (including email when users:read.email was granted).',     'auto',     40),
+  ('slack.send_message',          'slack', 'send_message',          'write', 'Post a message to a Slack channel as the FinAIance bot.',                                'approval', 50),
+  ('slack.upload_file',           'slack', 'upload_file',           'write', 'Upload a file into a Slack channel the bot is in.',                                      'approval', 60)
 ON CONFLICT (id) DO UPDATE SET
   connector_id       = EXCLUDED.connector_id,
   name               = EXCLUDED.name,
