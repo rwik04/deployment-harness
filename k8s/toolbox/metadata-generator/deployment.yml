@@ -27,6 +27,22 @@ spec:
         envFrom:
         - secretRef:
             name: toolbox-secrets
+        env:
+        # Belt-and-braces: explicit override of TOOLBOX_URL so cron-spawned
+        # runs (which only see vars in /etc/environment, written by the
+        # Dockerfile's entrypoint whitelist) never miss it, regardless of
+        # whether Infisical has the key set. Same value the docker-compose
+        # default uses; the service "toolbox" resolves inside this namespace.
+        - name: TOOLBOX_URL
+          value: "http://toolbox.toolbox.svc.cluster.local:5000"
+        # Bridge for the OLD metadata_generator.py code that only checks
+        # detect_docker() (looks for /.dockerenv or RUNNING_IN_DOCKER). In K8s,
+        # /.dockerenv doesn't exist (containerd, not Docker), so without this
+        # the old code falls through to http://localhost:5001 and the pod hits
+        # itself. Safe to remove once the metadata-generator image is rebuilt
+        # with the TOOLBOX_URL-aware code on the snowflake-integration branch.
+        - name: RUNNING_IN_DOCKER
+          value: "1"
         resources:
           requests:
             cpu: 5m
