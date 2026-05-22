@@ -23,7 +23,7 @@ sources:
   # particular `role` MUST be set explicitly (upstream defaults to
   # ACCOUNTADMIN if omitted). The service user is expected to hold only the
   # FINAIANCE_READONLY role — see agents_backend/CONNECTORS.md for the SQL.
-  snowflake_db:
+  snowflake_3:
     kind: snowflake
     account: ${DB_3_ACCOUNT}
     user: ${DB_3_USER}
@@ -120,8 +120,8 @@ tools:
 
   execute_sql_3:
     kind: snowflake-execute-sql
-    source: snowflake_db
-    description: Execute a SQL query on Snowflake source snowflake_db
+    source: snowflake_3
+    description: Execute a SQL query on Snowflake source snowflake_3
 
   # NB: Snowflake folds unquoted identifiers to UPPERCASE. The metadata
   # generator's parsers expect Postgres-style result shapes (lowercase
@@ -131,18 +131,18 @@ tools:
   # serialises into via the toolbox layer.
   get_all_table_names_3:
     kind: snowflake-sql
-    source: snowflake_db
+    source: snowflake_3
     statement: |
       SELECT '{' || LISTAGG(table_name, ',') WITHIN GROUP (ORDER BY table_name) || '}'
                AS "table_names"
         FROM INFORMATION_SCHEMA.TABLES
        WHERE table_schema = CURRENT_SCHEMA()
          AND table_type IN ('BASE TABLE', 'VIEW')
-    description: Get names of all tables and views in Snowflake database snowflake_db
+    description: Get names of all tables and views in Snowflake database snowflake_3
 
   get_table_schema_3:
     kind: snowflake-sql
-    source: snowflake_db
+    source: snowflake_3
     statement: |
       SELECT
         table_name       AS "table_name",
@@ -157,7 +157,7 @@ tools:
             FROM TABLE(FLATTEN(INPUT => SPLIT(?, ',')))
         )
       ORDER BY table_name, ordinal_position
-    description: Get schema information for specified tables from Snowflake database snowflake_db
+    description: Get schema information for specified tables from Snowflake database snowflake_3
     parameters:
       - name: table_names
         type: string
@@ -195,7 +195,7 @@ toolsets:
     - get_all_table_names_1
     - get_table_schema_1
 
-  snowflake_db_toolset:
+  snowflake_3_toolset:
     - execute_sql_3
     - get_all_table_names_3
     - get_table_schema_3
