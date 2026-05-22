@@ -27,7 +27,10 @@ spec:
         # (which uses toolbox-langchain==0.2.0) can still reach toolbox after the
         # genai-toolbox v1.0.0 default switch to /mcp. Remove once api_gateway
         # has been migrated to the /mcp endpoint.
-        args: ["toolbox", "--tools-file", "/config/tools.yaml", "--address", "0.0.0.0", "--ui", "--enable-api"]
+        # The image's ENTRYPOINT is /toolbox; args must be flags only. The
+        # leading "toolbox" literal we used to pass was a no-op on v0.22.0 but
+        # v1.x parses it as an unknown subcommand ("unknown command 'toolbox'").
+        args: ["--tools-file", "/config/tools.yaml", "--address", "0.0.0.0", "--ui", "--enable-api"]
         ports:
         - containerPort: 5000
         envFrom:
