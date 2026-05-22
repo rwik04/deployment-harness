@@ -9,4 +9,4 @@ resources:
 images:
 - name: toolbox
   newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/toolbox
-  newTag: sha-a9ac2b7
+  newTag: sha-a55746a
