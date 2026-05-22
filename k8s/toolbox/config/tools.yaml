@@ -123,11 +123,18 @@ tools:
     source: finai_db_3
     description: Execute a SQL query on Snowflake source finai_db_3
 
+  # NB: Snowflake folds unquoted identifiers to UPPERCASE. The metadata
+  # generator's parsers expect Postgres-style result shapes (lowercase
+  # column keys, '{a,b,c}' array literals). The double-quoted lowercase
+  # aliases below preserve the case, and LISTAGG with surrounding curly
+  # braces produces the same '{val1,val2}' string Postgres's array_agg
+  # serialises into via the toolbox layer.
   get_all_table_names_3:
     kind: snowflake-sql
     source: finai_db_3
     statement: |
-      SELECT ARRAY_AGG(table_name) AS table_names
+      SELECT '{' || LISTAGG(table_name, ',') WITHIN GROUP (ORDER BY table_name) || '}'
+               AS "table_names"
         FROM INFORMATION_SCHEMA.TABLES
        WHERE table_schema = CURRENT_SCHEMA()
          AND table_type IN ('BASE TABLE', 'VIEW')
@@ -138,11 +145,11 @@ tools:
     source: finai_db_3
     statement: |
       SELECT
-        table_name,
-        column_name,
-        data_type,
-        column_default,
-        is_nullable
+        table_name       AS "table_name",
+        column_name      AS "column_name",
+        data_type        AS "data_type",
+        column_default   AS "column_default",
+        is_nullable      AS "is_nullable"
       FROM INFORMATION_SCHEMA.COLUMNS
       WHERE table_schema = CURRENT_SCHEMA()
         AND table_name IN (
