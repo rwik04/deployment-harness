@@ -19,6 +19,20 @@ sources:
     queryParams:
       sslmode: disable
 
+  # Snowflake source. All seven fields are required by genai-toolbox; in
+  # particular `role` MUST be set explicitly (upstream defaults to
+  # ACCOUNTADMIN if omitted). The service user is expected to hold only the
+  # FINAIANCE_READONLY role — see agents_backend/CONNECTORS.md for the SQL.
+  finai_db_3:
+    kind: snowflake
+    account: ${DB_3_ACCOUNT}
+    user: ${DB_3_USER}
+    password: ${DB_3_PASSWORD}
+    database: ${DB_3_DATABASE}
+    schema: ${DB_3_SCHEMA}
+    warehouse: ${DB_3_WAREHOUSE}
+    role: ${DB_3_ROLE}
+
   metadata_db:
     kind: postgres
     host: metadata-db
@@ -104,6 +118,44 @@ tools:
         type: string
         description: Comma-separated list of table names
 
+  execute_sql_3:
+    kind: snowflake-execute-sql
+    source: finai_db_3
+    description: Execute a SQL query on Snowflake source finai_db_3
+
+  get_all_table_names_3:
+    kind: snowflake-sql
+    source: finai_db_3
+    statement: |
+      SELECT ARRAY_AGG(table_name) AS table_names
+        FROM INFORMATION_SCHEMA.TABLES
+       WHERE table_schema = CURRENT_SCHEMA()
+         AND table_type IN ('BASE TABLE', 'VIEW')
+    description: Get names of all tables and views in Snowflake database finai_db_3
+
+  get_table_schema_3:
+    kind: snowflake-sql
+    source: finai_db_3
+    statement: |
+      SELECT
+        table_name,
+        column_name,
+        data_type,
+        column_default,
+        is_nullable
+      FROM INFORMATION_SCHEMA.COLUMNS
+      WHERE table_schema = CURRENT_SCHEMA()
+        AND table_name IN (
+          SELECT VALUE::STRING
+            FROM TABLE(FLATTEN(INPUT => SPLIT(?, ',')))
+        )
+      ORDER BY table_name, ordinal_position
+    description: Get schema information for specified tables from Snowflake database finai_db_3
+    parameters:
+      - name: table_names
+        type: string
+        description: Comma-separated list of table names
+
   execute_sql_metadata:
     kind: postgres-execute-sql
     source: metadata_db
@@ -135,6 +187,11 @@ toolsets:
     - execute_sql_1
     - get_all_table_names_1
     - get_table_schema_1
+
+  finai_db_3_toolset:
+    - execute_sql_3
+    - get_all_table_names_3
+    - get_table_schema_3
 
   metadata_toolset:
     - execute_sql_metadata

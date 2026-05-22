@@ -23,7 +23,11 @@ spec:
       containers:
       - name: toolbox
         image: toolbox:latest
-        args: ["toolbox", "--tools-file", "/config/tools.yaml", "--address", "0.0.0.0", "--ui"]
+        # --enable-api keeps the legacy /api endpoint alive so api_gateway/main.py
+        # (which uses toolbox-langchain==0.2.0) can still reach toolbox after the
+        # genai-toolbox v1.0.0 default switch to /mcp. Remove once api_gateway
+        # has been migrated to the /mcp endpoint.
+        args: ["toolbox", "--tools-file", "/config/tools.yaml", "--address", "0.0.0.0", "--ui", "--enable-api"]
         ports:
         - containerPort: 5000
         envFrom:
