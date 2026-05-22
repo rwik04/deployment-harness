@@ -7,7 +7,7 @@ resources:
 images:
 - name: toolbox-metadata-generator
   newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/toolbox-metadata-generator
-  newTag: sha-de89fd6
+  newTag: sha-a9ac2b7
 
 configMapGenerator:
 - files:
