@@ -6,7 +6,6 @@ metadata:
   labels:
     app: dash
 spec:
-  replicas: 1
   selector:
     matchLabels:
       app: dash
