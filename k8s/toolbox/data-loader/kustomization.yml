@@ -7,4 +7,4 @@ resources:
 images:
 - name: toolbox-data-loader
   newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/toolbox-data-loader
-  newTag: sha-b5509fb
+  newTag: sha-c1116a0
