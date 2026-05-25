@@ -171,7 +171,8 @@ INSERT INTO public.agent_tool_connectors (id, name, caption, icon, sort_order) V
   ('outlook-mail',       'Outlook Mail',     'Read inbox, send mail.',               'inbox',       50),
   ('contacts',           'Contacts',         'Read and create contacts.',            'users-round',    60),
   ('teams',              'Microsoft Teams',  'Read personal chats, send messages.',  'users',          70),
-  ('slack',              'Slack',            'Read channels, post messages.',        'message-square', 80)
+  ('slack',              'Slack',            'Read channels, post messages.',        'message-square', 80),
+  ('quickbooks',         'QuickBooks',       'Read company books and reports.',      'file-spreadsheet', 90)
 ON CONFLICT (id) DO UPDATE SET
   name       = EXCLUDED.name,
   caption    = EXCLUDED.caption,
@@ -222,7 +223,13 @@ INSERT INTO public.agent_tools (id, connector_id, name, category, description, d
   ('slack.list_users',            'slack', 'list_users',            'read',  'List members of the Slack workspace.',                                                   'auto',     30),
   ('slack.get_user',              'slack', 'get_user',              'read',  'Fetch a Slack user''s profile (including email when users:read.email was granted).',     'auto',     40),
   ('slack.send_message',          'slack', 'send_message',          'write', 'Post a message to a Slack channel as the FinAIance bot.',                                'approval', 50),
-  ('slack.upload_file',           'slack', 'upload_file',           'write', 'Upload a file into a Slack channel the bot is in.',                                      'approval', 60)
+  ('slack.upload_file',           'slack', 'upload_file',           'write', 'Upload a file into a Slack channel the bot is in.',                                      'approval', 60),
+
+  ('quickbooks.get_company_info',       'quickbooks', 'get_company_info',       'read', 'Fetch the connected QuickBooks company profile (name, legal name, address, currency).', 'auto', 10),
+  ('quickbooks.list_accounts',          'quickbooks', 'list_accounts',          'read', 'List the QuickBooks chart of accounts.',                                                  'auto', 20),
+  ('quickbooks.list_customers',         'quickbooks', 'list_customers',         'read', 'List customers from the connected QuickBooks company.',                                   'auto', 30),
+  ('quickbooks.list_invoices',          'quickbooks', 'list_invoices',          'read', 'List QuickBooks invoices, optionally filtered by date range or customer.',                'auto', 40),
+  ('quickbooks.get_profit_and_loss',    'quickbooks', 'get_profit_and_loss',    'read', 'Fetch the Profit & Loss report for the connected QuickBooks company.',                    'auto', 50)
 ON CONFLICT (id) DO UPDATE SET
   connector_id       = EXCLUDED.connector_id,
   name               = EXCLUDED.name,
