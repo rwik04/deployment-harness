@@ -9,4 +9,4 @@ resources:
 images:
 - name: toolbox-api-gateway
   newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/toolbox-api-gateway
-  newTag: sqlite-fix-v1
+  newTag: sha-4133562
