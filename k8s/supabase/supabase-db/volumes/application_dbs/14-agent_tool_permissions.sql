@@ -225,11 +225,12 @@ INSERT INTO public.agent_tools (id, connector_id, name, category, description, d
   ('slack.send_message',          'slack', 'send_message',          'write', 'Post a message to a Slack channel as the FinAIance bot.',                                'approval', 50),
   ('slack.upload_file',           'slack', 'upload_file',           'write', 'Upload a file into a Slack channel the bot is in.',                                      'approval', 60),
 
-  ('quickbooks.get_company_info',       'quickbooks', 'get_company_info',       'read', 'Fetch the connected QuickBooks company profile (name, legal name, address, currency).', 'auto', 10),
-  ('quickbooks.list_accounts',          'quickbooks', 'list_accounts',          'read', 'List the QuickBooks chart of accounts.',                                                  'auto', 20),
-  ('quickbooks.list_customers',         'quickbooks', 'list_customers',         'read', 'List customers from the connected QuickBooks company.',                                   'auto', 30),
-  ('quickbooks.list_invoices',          'quickbooks', 'list_invoices',          'read', 'List QuickBooks invoices, optionally filtered by date range or customer.',                'auto', 40),
-  ('quickbooks.get_profit_and_loss',    'quickbooks', 'get_profit_and_loss',    'read', 'Fetch the Profit & Loss report for the connected QuickBooks company.',                    'auto', 50)
+  ('quickbooks.get_company_info',       'quickbooks', 'get_company_info',       'read', 'Fetch the connected QuickBooks company profile (name, legal name, address, currency).',                       'auto', 10),
+  ('quickbooks.list_accounts',          'quickbooks', 'list_accounts',          'read', 'List the QuickBooks chart of accounts.',                                                                         'auto', 20),
+  ('quickbooks.list_customers',         'quickbooks', 'list_customers',         'read', 'List customers from the connected QuickBooks company.',                                                          'auto', 30),
+  ('quickbooks.list_invoices',          'quickbooks', 'list_invoices',          'read', 'List QuickBooks invoices, optionally filtered by date range or customer.',                                       'auto', 40),
+  ('quickbooks.get_profit_and_loss',    'quickbooks', 'get_profit_and_loss',    'read', 'Fetch the Profit & Loss report for the connected QuickBooks company.',                                           'auto', 50),
+  ('quickbooks.get_charge',             'quickbooks', 'get_charge',             'read', 'Retrieve a QuickBooks Payments charge by id (requires the com.intuit.quickbooks.payment scope at connect time).', 'auto', 60)
 ON CONFLICT (id) DO UPDATE SET
   connector_id       = EXCLUDED.connector_id,
   name               = EXCLUDED.name,

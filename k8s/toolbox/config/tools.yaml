@@ -33,6 +33,22 @@ sources:
     warehouse: ${DB_3_WAREHOUSE}
     role: ${DB_3_ROLE}
 
+  cpg_db_4:
+    kind: sqlite
+    database: /data/sqlite/cpg_dummy.db
+
+  hospital_db_5:
+    kind: sqlite
+    database: /data/sqlite/hospital_dummy.db
+
+  industrial_ge_db_6:
+    kind: sqlite
+    database: /data/sqlite/industrial_ge_dummy.db
+
+  saas_db_7:
+    kind: sqlite
+    database: /data/sqlite/saas_dummy.db
+
   metadata_db:
     kind: postgres
     host: metadata-db
@@ -163,6 +179,150 @@ tools:
         type: string
         description: Comma-separated list of table names
 
+  execute_sql_4:
+    kind: sqlite-execute-sql
+    source: cpg_db_4
+    description: Execute a SQL query on SQLite source cpg_db_4
+
+  get_all_table_names_4:
+    kind: sqlite-sql
+    source: cpg_db_4
+    statement: |
+      SELECT '{' || GROUP_CONCAT(name, ',') || '}' AS table_names
+        FROM sqlite_master
+       WHERE type = 'table'
+         AND name NOT LIKE 'sqlite_%'
+    description: Get names of all tables in SQLite database cpg_db_4
+
+  get_table_schema_4:
+    kind: sqlite-sql
+    source: cpg_db_4
+    statement: |
+      SELECT
+        m.name                                                     AS table_name,
+        p.name                                                     AS column_name,
+        p.type                                                     AS data_type,
+        p.dflt_value                                               AS column_default,
+        CASE WHEN p."notnull" = 0 THEN 'YES' ELSE 'NO' END         AS is_nullable
+      FROM sqlite_master m
+      JOIN pragma_table_info(m.name) p
+      WHERE m.type = 'table'
+        AND (',' || ? || ',') LIKE ('%,' || m.name || ',%')
+      ORDER BY m.name, p.cid
+    description: Get schema information for specified tables from SQLite database cpg_db_4
+    parameters:
+      - name: table_names
+        type: string
+        description: Comma-separated list of table names
+
+  execute_sql_5:
+    kind: sqlite-execute-sql
+    source: hospital_db_5
+    description: Execute a SQL query on SQLite source hospital_db_5
+
+  get_all_table_names_5:
+    kind: sqlite-sql
+    source: hospital_db_5
+    statement: |
+      SELECT '{' || GROUP_CONCAT(name, ',') || '}' AS table_names
+        FROM sqlite_master
+       WHERE type = 'table'
+         AND name NOT LIKE 'sqlite_%'
+    description: Get names of all tables in SQLite database hospital_db_5
+
+  get_table_schema_5:
+    kind: sqlite-sql
+    source: hospital_db_5
+    statement: |
+      SELECT
+        m.name                                                     AS table_name,
+        p.name                                                     AS column_name,
+        p.type                                                     AS data_type,
+        p.dflt_value                                               AS column_default,
+        CASE WHEN p."notnull" = 0 THEN 'YES' ELSE 'NO' END         AS is_nullable
+      FROM sqlite_master m
+      JOIN pragma_table_info(m.name) p
+      WHERE m.type = 'table'
+        AND (',' || ? || ',') LIKE ('%,' || m.name || ',%')
+      ORDER BY m.name, p.cid
+    description: Get schema information for specified tables from SQLite database hospital_db_5
+    parameters:
+      - name: table_names
+        type: string
+        description: Comma-separated list of table names
+
+  execute_sql_6:
+    kind: sqlite-execute-sql
+    source: industrial_ge_db_6
+    description: Execute a SQL query on SQLite source industrial_ge_db_6
+
+  get_all_table_names_6:
+    kind: sqlite-sql
+    source: industrial_ge_db_6
+    statement: |
+      SELECT '{' || GROUP_CONCAT(name, ',') || '}' AS table_names
+        FROM sqlite_master
+       WHERE type = 'table'
+         AND name NOT LIKE 'sqlite_%'
+    description: Get names of all tables in SQLite database industrial_ge_db_6
+
+  get_table_schema_6:
+    kind: sqlite-sql
+    source: industrial_ge_db_6
+    statement: |
+      SELECT
+        m.name                                                     AS table_name,
+        p.name                                                     AS column_name,
+        p.type                                                     AS data_type,
+        p.dflt_value                                               AS column_default,
+        CASE WHEN p."notnull" = 0 THEN 'YES' ELSE 'NO' END         AS is_nullable
+      FROM sqlite_master m
+      JOIN pragma_table_info(m.name) p
+      WHERE m.type = 'table'
+        AND (',' || ? || ',') LIKE ('%,' || m.name || ',%')
+      ORDER BY m.name, p.cid
+    description: Get schema information for specified tables from SQLite database industrial_ge_db_6
+    parameters:
+      - name: table_names
+        type: string
+        description: Comma-separated list of table names
+
+  execute_sql_7:
+    kind: sqlite-execute-sql
+    source: saas_db_7
+    description: Execute a SQL query on SQLite source saas_db_7
+
+  get_all_table_names_7:
+    kind: sqlite-sql
+    source: saas_db_7
+    statement: |
+      SELECT '{' || GROUP_CONCAT(name, ',') || '}' AS table_names
+        FROM sqlite_master
+       WHERE type = 'table'
+         AND name NOT LIKE 'sqlite_%'
+    description: Get names of all tables in SQLite database saas_db_7
+
+  get_table_schema_7:
+    kind: sqlite-sql
+    source: saas_db_7
+    statement: |
+      SELECT
+        m.name                                                     AS table_name,
+        p.name                                                     AS column_name,
+        p.type                                                     AS data_type,
+        p.dflt_value                                               AS column_default,
+        CASE WHEN p."notnull" = 0 THEN 'YES' ELSE 'NO' END         AS is_nullable
+      FROM sqlite_master m
+      JOIN pragma_table_info(m.name) p
+      WHERE m.type = 'table'
+        AND (',' || ? || ',') LIKE ('%,' || m.name || ',%')
+      ORDER BY m.name, p.cid
+    description: Get schema information for specified tables from SQLite database saas_db_7
+    parameters:
+      - name: table_names
+        type: string
+        description: Comma-separated list of table names
+
   execute_sql_metadata:
     kind: postgres-execute-sql
     source: metadata_db
@@ -199,6 +359,26 @@ toolsets:
     - execute_sql_3
     - get_all_table_names_3
     - get_table_schema_3
+
+  cpg_db_4_toolset:
+    - execute_sql_4
+    - get_all_table_names_4
+    - get_table_schema_4
+
+  hospital_db_5_toolset:
+    - execute_sql_5
+    - get_all_table_names_5
+    - get_table_schema_5
+
+  industrial_ge_db_6_toolset:
+    - execute_sql_6
+    - get_all_table_names_6
+    - get_table_schema_6
+
+  saas_db_7_toolset:
+    - execute_sql_7
+    - get_all_table_names_7
+    - get_table_schema_7
 
   metadata_toolset:
     - execute_sql_metadata

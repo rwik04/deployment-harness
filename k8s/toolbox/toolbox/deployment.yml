@@ -20,6 +20,27 @@ spec:
       - name: wait-for-metadata-db
         image: busybox:1.36
         command: ['sh', '-c', 'until nc -z metadata-db.toolbox.svc.cluster.local 5434; do echo "waiting for metadata-db..."; sleep 5; done']
+      # Copies dummy-data SQLite files from the seed image into the toolbox-data
+      # PVC. Skips files already present so pod restarts are cheap; bump the
+      # seed image tag in kustomization.yml to publish updated data.
+      - name: seed-sqlite-dbs
+        image: toolbox-sqlite-seed
+        command:
+        - sh
+        - -c
+        - |
+          set -eu
+          mkdir -p /data/sqlite
+          for src in /dbs/*.db; do
+            dst="/data/sqlite/$(basename "$src")"
+            if [ ! -f "$dst" ]; then
+              echo "seeding $dst"
+              cp "$src" "$dst"
+            fi
+          done
+        volumeMounts:
+        - name: toolbox-data
+          mountPath: /data
       containers:
       - name: toolbox
         image: toolbox:latest
