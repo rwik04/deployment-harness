@@ -33,21 +33,24 @@ sources:
     warehouse: ${DB_3_WAREHOUSE}
     role: ${DB_3_ROLE}
 
+  # immutable=1 opens the SQLite file in read-only mode without creating
+  # journal/WAL files alongside it — required because the toolbox UID can't
+  # write to the PVC subdirectory populated by the seed init container.
   cpg_db_4:
     kind: sqlite
-    database: /data/sqlite/cpg_dummy.db
+    database: file:/data/sqlite/cpg_dummy.db?mode=ro&immutable=1
 
   hospital_db_5:
     kind: sqlite
-    database: /data/sqlite/hospital_dummy.db
+    database: file:/data/sqlite/hospital_dummy.db?mode=ro&immutable=1
 
   industrial_ge_db_6:
     kind: sqlite
-    database: /data/sqlite/industrial_ge_dummy.db
+    database: file:/data/sqlite/industrial_ge_dummy.db?mode=ro&immutable=1
 
   saas_db_7:
     kind: sqlite
-    database: /data/sqlite/saas_dummy.db
+    database: file:/data/sqlite/saas_dummy.db?mode=ro&immutable=1
 
   metadata_db:
     kind: postgres
