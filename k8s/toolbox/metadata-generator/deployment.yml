@@ -51,8 +51,13 @@ spec:
             cpu: 500m
             memory: 512Mi
         volumeMounts:
+        # metadata_generator.py reads tools.yaml from a hardcoded path
+        # relative to its source (resolves to /app/config/tools.yaml inside
+        # the image). Mounting the live configMap at /config/tools.yaml left
+        # the script reading the stale image-baked copy, so new sources added
+        # to the configMap never reached the metadata generator.
         - name: toolbox-config
-          mountPath: /config/tools.yaml
+          mountPath: /app/config/tools.yaml
           subPath: tools.yaml
           readOnly: true
         - name: config-volume
