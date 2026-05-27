@@ -186,6 +186,8 @@ ON CONFLICT (id) DO UPDATE SET
 INSERT INTO public.agent_tools (id, connector_id, name, category, description, default_permission, sort_order) VALUES
   ('gcal.list_events',         'google-calendar',    'list_events',         'read',        'List Google Calendar events within an optional date range.',                'auto',     10),
   ('gcal.get_event',           'google-calendar',    'get_event',           'read',        'Fetch a single Google Calendar event by id.',                              'auto',     20),
+  ('gcal.update_event',        'google-calendar',    'update_event',        'write',       'Update an existing Google Calendar event.',                                'approval', 40),
+  ('gcal.delete_event',        'google-calendar',    'delete_event',        'destructive', 'Permanently delete a Google Calendar event.',                              'disabled', 50),
 
   ('gmail.list_messages',      'gmail',              'list_messages',       'read',        'List Gmail messages or threads, optionally filtered by query or label.',   'auto',     10),
   ('gmail.get_message',        'gmail',              'get_message',         'read',        'Fetch the full contents of a single Gmail message.',                       'auto',     20),
@@ -198,6 +200,8 @@ INSERT INTO public.agent_tools (id, connector_id, name, category, description, d
 
   ('mscal.list_events',        'microsoft-calendar', 'list_events',         'read',        'List Microsoft Calendar events, optionally within a date range.',          'auto',     10),
   ('mscal.get_event',          'microsoft-calendar', 'get_event',           'read',        'Fetch a single Microsoft Calendar event by id.',                           'auto',     20),
+  ('mscal.update_event',       'microsoft-calendar', 'update_event',        'write',       'Update an existing Microsoft Calendar event.',                             'approval', 40),
+  ('mscal.delete_event',       'microsoft-calendar', 'delete_event',        'destructive', 'Permanently delete a Microsoft Calendar event.',                           'disabled', 50),
 
   ('msmail.list_messages',     'outlook-mail',       'list_messages',       'read',        'List Outlook messages from the inbox or a named folder.',                  'auto',     10),
   ('msmail.get_message',       'outlook-mail',       'get_message',         'read',        'Fetch the full contents of a single Outlook message.',                     'auto',     20),
@@ -233,29 +237,5 @@ ON CONFLICT (id) DO UPDATE SET
   description        = EXCLUDED.description,
   default_permission = EXCLUDED.default_permission,
   sort_order         = EXCLUDED.sort_order;
-
--- ============================================================================
--- 8. CLEANUP: REMOVE OBSOLETE CATALOG ROWS
--- The catalog uses upsert above, which never deletes. This block drops tools
--- that were once seeded but no longer back a real handler, and migrates any
--- existing user prefs for renamed tools so we don't lose user answers.
--- ============================================================================
-
--- Preserve user prefs across the gmail.send_email → gmail.send_message rename.
-UPDATE public.agent_tool_permissions
-   SET tool_key = 'gmail.send_message'
- WHERE tool_key = 'gmail.send_email';
-
--- Drop catalog rows without a backend handler. ON DELETE CASCADE on
--- agent_tool_permissions takes care of orphaned user answers.
-DELETE FROM public.agent_tools
- WHERE id IN (
-   'gcal.create_event',
-   'gcal.update_event',
-   'gcal.delete_event',
-   'gmail.send_email',
-   'gmail.delete_message',
-   'mscal.create_event'
- );
 
 COMMIT;
