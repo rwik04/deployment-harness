@@ -201,6 +201,7 @@ INSERT INTO public.agent_tools (id, connector_id, name, category, description, d
   ('gdrive.get_file_metadata', 'google-drive',       'get_file_metadata',   'read',        'Fetch metadata for a single Google Drive file by id.',                     'auto',     30),
   ('gdrive.download_file',     'google-drive',       'download_file',       'read',        'Download the raw contents of a Google Drive file.',                        'auto',     40),
   ('gdrive.create_folder',     'google-drive',       'create_folder',       'write',       'Create a new folder in Google Drive.',                                     'approval', 50),
+  ('gdrive.create_file',       'google-drive',       'create_file',         'write',       'Create a new file in Google Drive.',                                       'approval', 60),
 
   ('gsheets.get_spreadsheet',  'google-sheets',      'get_spreadsheet',     'read',        'Fetch a Google Sheets spreadsheet''s metadata and sheet list.',            'auto',     10),
   ('gsheets.get_values',       'google-sheets',      'get_values',          'read',        'Read cell values from a range in a Google Sheets spreadsheet.',            'auto',     20),
