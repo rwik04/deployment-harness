@@ -166,10 +166,13 @@ CREATE POLICY atp_delete_own ON public.agent_tool_permissions
 INSERT INTO public.agent_tool_connectors (id, name, caption, icon, sort_order) VALUES
   ('google-calendar',    'Google Calendar',  'Read calendars, schedule events.',     'calendar',    10),
   ('gmail',              'Gmail',            'Read threads and send mail.',          'inbox',       20),
+  ('google-drive',       'Google Drive',     'Browse, search and download files.',   'hard-drive',  23),
+  ('google-sheets',      'Google Sheets',    'Read and append spreadsheet data.',    'table',       26),
+  ('google-docs',        'Google Docs',      'Read and create documents.',           'file-text',   28),
   ('onedrive',           'OneDrive',         'Browse and update files.',             'hard-drive',  30),
   ('microsoft-calendar', 'Outlook Calendar', 'Read calendars, create events.',       'calendar',    40),
   ('outlook-mail',       'Outlook Mail',     'Read inbox, send mail.',               'inbox',       50),
-  ('contacts',           'Contacts',         'Read and create contacts.',            'users-round',    60),
+  ('contacts',           'Microsoft Contacts', 'Read and create contacts.',          'users-round',    60),
   ('teams',              'Microsoft Teams',  'Read personal chats, send messages.',  'users',          70),
   ('slack',              'Slack',            'Read channels, post messages.',        'message-square', 80),
   ('quickbooks',         'QuickBooks',       'Read company books and reports.',      'file-spreadsheet', 90)
@@ -193,10 +196,25 @@ INSERT INTO public.agent_tools (id, connector_id, name, category, description, d
   ('gmail.get_message',        'gmail',              'get_message',         'read',        'Fetch the full contents of a single Gmail message.',                       'auto',     20),
   ('gmail.send_message',       'gmail',              'send_message',        'write',       'Compose and send an email on the user''s behalf.',                         'approval', 30),
 
+  ('gdrive.list_files',        'google-drive',       'list_files',          'read',        'List files and folders in Google Drive, optionally scoped to a folder.',   'auto',     10),
+  ('gdrive.search_files',      'google-drive',       'search_files',        'read',        'Full-text search across Google Drive items.',                              'auto',     20),
+  ('gdrive.get_file_metadata', 'google-drive',       'get_file_metadata',   'read',        'Fetch metadata for a single Google Drive file by id.',                     'auto',     30),
+  ('gdrive.download_file',     'google-drive',       'download_file',       'read',        'Download the raw contents of a Google Drive file.',                        'auto',     40),
+  ('gdrive.create_folder',     'google-drive',       'create_folder',       'write',       'Create a new folder in Google Drive.',                                     'approval', 50),
+
+  ('gsheets.get_spreadsheet',  'google-sheets',      'get_spreadsheet',     'read',        'Fetch a Google Sheets spreadsheet''s metadata and sheet list.',            'auto',     10),
+  ('gsheets.get_values',       'google-sheets',      'get_values',          'read',        'Read cell values from a range in a Google Sheets spreadsheet.',            'auto',     20),
+  ('gsheets.append_values',    'google-sheets',      'append_values',       'write',       'Append rows of values to a Google Sheets spreadsheet.',                    'approval', 30),
+
+  ('gdocs.list_documents',     'google-docs',        'list_documents',      'read',        'List Google Docs documents, optionally scoped to a folder.',               'auto',     10),
+  ('gdocs.get_document',       'google-docs',        'get_document',        'read',        'Fetch the contents of a single Google Docs document by id.',               'auto',     20),
+  ('gdocs.create_document',    'google-docs',        'create_document',     'write',       'Create a new Google Docs document.',                                       'approval', 30),
+
   ('onedrive.list_files',      'onedrive',           'list_files',          'read',        'List files and folders in OneDrive, optionally scoped to a folder.',       'auto',     10),
   ('onedrive.search_files',    'onedrive',           'search_files',        'read',        'Full-text search across OneDrive items.',                                  'auto',     20),
   ('onedrive.download_file',   'onedrive',           'download_file',       'read',        'Download the raw contents of a OneDrive file.',                            'auto',     30),
   ('onedrive.create_folder',   'onedrive',           'create_folder',       'write',       'Create a new folder in OneDrive.',                                         'approval', 40),
+  ('onedrive.create_file',     'onedrive',           'create_file',         'write',       'Create a new file in OneDrive.',                                           'approval', 50),
 
   ('mscal.list_events',        'microsoft-calendar', 'list_events',         'read',        'List Microsoft Calendar events, optionally within a date range.',          'auto',     10),
   ('mscal.get_event',          'microsoft-calendar', 'get_event',           'read',        'Fetch a single Microsoft Calendar event by id.',                           'auto',     20),
