@@ -20,6 +20,8 @@ spec:
         env:
         - name: NEO4J_server_config_strict__validation_enabled
           value: "false"
+        - name: NEO4J_AUTH
+          value: "neo4j/finai@123"
         resources:
           requests:
             cpu: 25m
