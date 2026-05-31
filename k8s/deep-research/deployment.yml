@@ -116,6 +116,26 @@ spec:
             secretKeyRef:
               name: deep-research-secrets
               key: SUPABASE_ANON_KEY
+        - name: LANGFUSE_PUBLIC_KEY
+          valueFrom:
+            secretKeyRef:
+              name: deep-research-secrets
+              key: LANGFUSE_PUBLIC_KEY
+        - name: LANGFUSE_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: deep-research-secrets
+              key: LANGFUSE_SECRET_KEY
+        - name: LANGFUSE_HOST
+          valueFrom:
+            secretKeyRef:
+              name: deep-research-secrets
+              key: LANGFUSE_HOST
+        - name: LANGFUSE_BASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: deep-research-secrets
+              key: LANGFUSE_BASE_URL
         - name: DEFAULT_LLM_MODEL
           value: "gpt-4o"
         - name: CORS_ALLOW_ORIGINS
