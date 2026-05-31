@@ -42,6 +42,10 @@ locals {
       primary = "argocd.finaiance.com"
       sans    = []
     }
+    langfuse = {
+      primary = "langfuse.finaiance.com"
+      sans    = []
+    }
     # Original cert was issued as `models-aws` + `monitoring`. Kept that
     # shape to preserve the ARN; the `models-aws` SAN is unused but its
     # validation CNAME stays in Route 53 so renewal succeeds.

@@ -106,6 +106,7 @@ locals {
     "models.finaiance.com",
     "argocd.finaiance.com",
     "monitoring.finaiance.com",
+    "langfuse.finaiance.com",
   ])
 
 }

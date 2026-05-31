@@ -18,6 +18,7 @@ All public hostnames exposed by the Kubernetes cluster. Most come from `Ingress`
 | `models.finaiance.com` | 50 | multiple model services (models) | [k8s/models/ingress-alb.yml](k8s/models/ingress-alb.yml) |
 | `argocd.finaiance.com` | _(unset)_ | `argocd-server` (argocd) | [infra/argocd.tf](infra/argocd.tf) |
 | `monitoring.finaiance.com` | _(unset)_ | `prometheus-grafana` (monitoring) | [infra/prometheus.tf](infra/prometheus.tf) |
+| `langfuse.finaiance.com` | 60 | `langfuse-web` (langfuse) | [k8s/langfuse/langfuse-web/ingress-alb.yml](k8s/langfuse/langfuse-web/ingress-alb.yml) |
 
 > `group.order` controls listener-rule ordering on the shared ALB; lower numbers are evaluated first.
 
@@ -124,6 +125,6 @@ ACM cert: `arn:aws:acm:us-east-1:548772673111:certificate/e0dd1708-b101-4d15-bd5
 ## Notes
 
 - **No `Service type: LoadBalancer`**: All public access is through the shared ALB. Confirmed by grepping for `type: LoadBalancer` across [k8s/](k8s/) (no matches).
-- **Internal-only services**: Langfuse ([k8s/langfuse/](k8s/langfuse/)), Redis, Qdrant, Neo4j, MinIO, SMTP, in-cluster Prometheus / Alertmanager, etc. have no Ingress and are reachable only in-cluster (or via `kubectl port-forward`).
+- **Internal-only services**: Redis, Qdrant, Neo4j, MinIO, SMTP, in-cluster Prometheus / Alertmanager, etc. have no Ingress and are reachable only in-cluster (or via `kubectl port-forward`). Langfuse's worker / postgres / clickhouse stay in-cluster; only `langfuse-web` is exposed via the ALB.
 - **Helm-managed Ingresses**: ArgoCD and Grafana are not under [k8s/](k8s/); their Ingresses come from Helm `values` in [infra/argocd.tf](infra/argocd.tf) and [infra/prometheus.tf](infra/prometheus.tf). To change the host, ACM cert, or annotations, edit the Terraform and `terraform apply`.
 - **AWS account / region**: All certs live in `us-east-1` under account `548772673111`.
