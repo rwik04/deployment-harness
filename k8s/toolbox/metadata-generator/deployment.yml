@@ -43,6 +43,12 @@ spec:
         # with the TOOLBOX_URL-aware code on the snowflake-integration branch.
         - name: RUNNING_IN_DOCKER
           value: "1"
+        - name: LANGFUSE_BASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: toolbox-secrets
+              key: LANGFUSE_BASE_URL
+              optional: true
         resources:
           requests:
             cpu: 5m
@@ -51,13 +57,8 @@ spec:
             cpu: 500m
             memory: 512Mi
         volumeMounts:
-        # metadata_generator.py reads tools.yaml from a hardcoded path
-        # relative to its source (resolves to /app/config/tools.yaml inside
-        # the image). Mounting the live configMap at /config/tools.yaml left
-        # the script reading the stale image-baked copy, so new sources added
-        # to the configMap never reached the metadata generator.
         - name: toolbox-config
-          mountPath: /app/config/tools.yaml
+          mountPath: /config/tools.yaml
           subPath: tools.yaml
           readOnly: true
         - name: config-volume
