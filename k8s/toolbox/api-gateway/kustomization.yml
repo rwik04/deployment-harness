@@ -9,4 +9,4 @@ resources:
 images:
 - name: toolbox-api-gateway
   newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/toolbox-api-gateway
-  newTag: sha-a1f6c77
+  newTag: sha-a35f79e

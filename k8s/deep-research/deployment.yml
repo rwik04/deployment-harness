@@ -126,16 +126,16 @@ spec:
             secretKeyRef:
               name: deep-research-secrets
               key: LANGFUSE_SECRET_KEY
-        - name: LANGFUSE_HOST
-          valueFrom:
-            secretKeyRef:
-              name: deep-research-secrets
-              key: LANGFUSE_HOST
         - name: LANGFUSE_BASE_URL
           valueFrom:
             secretKeyRef:
               name: deep-research-secrets
               key: LANGFUSE_BASE_URL
+        - name: LANGFUSE_HOST
+          valueFrom:
+            secretKeyRef:
+              name: deep-research-secrets
+              key: LANGFUSE_HOST
         - name: DEFAULT_LLM_MODEL
           value: "gpt-4o"
         - name: CORS_ALLOW_ORIGINS

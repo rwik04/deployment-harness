@@ -55,6 +55,12 @@ spec:
           value: "/tmp/modeler_data"
         - name: PYTHONUNBUFFERED
           value: "1"
+        - name: LANGFUSE_BASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: modeler-secrets
+              key: LANGFUSE_BASE_URL
+              optional: true
         volumeMounts:
         - name: modeler-data
           mountPath: /tmp/modeler_data

@@ -108,26 +108,6 @@ spec:
             secretKeyRef:
               name: enterprise-retreival-secrets
               key: LLM_MODEL
-        - name: LANGFUSE_PUBLIC_KEY
-          valueFrom:
-            secretKeyRef:
-              name: enterprise-retreival-secrets
-              key: LANGFUSE_PUBLIC_KEY
-        - name: LANGFUSE_SECRET_KEY
-          valueFrom:
-            secretKeyRef:
-              name: enterprise-retreival-secrets
-              key: LANGFUSE_SECRET_KEY
-        - name: LANGFUSE_HOST
-          valueFrom:
-            secretKeyRef:
-              name: enterprise-retreival-secrets
-              key: LANGFUSE_HOST
-        - name: LANGFUSE_BASE_URL
-          valueFrom:
-            secretKeyRef:
-              name: enterprise-retreival-secrets
-              key: LANGFUSE_BASE_URL
         - name: NEO4J_DATABASE
           valueFrom:
             secretKeyRef:
@@ -173,6 +153,30 @@ spec:
             secretKeyRef:
               name: enterprise-retreival-secrets
               key: WORKSPACE
+        - name: LANGFUSE_PUBLIC_KEY
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: LANGFUSE_PUBLIC_KEY
+              optional: true
+        - name: LANGFUSE_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: LANGFUSE_SECRET_KEY
+              optional: true
+        - name: LANGFUSE_HOST
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: LANGFUSE_HOST
+              optional: true
+        - name: LANGFUSE_BASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: enterprise-retreival-secrets
+              key: LANGFUSE_BASE_URL
+              optional: true
         - name: PIP_NO_CACHE_DIR
           value: "1"
         - name: PYTHONUNBUFFERED

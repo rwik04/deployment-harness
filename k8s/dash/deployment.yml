@@ -55,6 +55,12 @@ spec:
           value: "openai"
         - name: DEFAULT_LLM_MODEL
           value: "gpt-4.1-mini"
+        - name: LANGFUSE_BASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: dash-secrets
+              key: LANGFUSE_BASE_URL
+              optional: true
         - name: SANDBOX_SERVICE_URL
           value: "http://sandbox.sandbox.svc.cluster.local:9000"
         resources:
