@@ -32,6 +32,10 @@ sources:
     kind: sqlite
     database: file:/data/sqlite/saas_dummy.db?mode=ro&immutable=1
 
+  semi_db_8:
+    kind: sqlite
+    database: file:/data/sqlite/semi_dummy_v2.db?mode=ro&immutable=1
+
   metadata_db:
     kind: postgres
     host: metadata-db
@@ -232,6 +236,42 @@ tools:
         type: string
         description: Comma-separated list of table names
 
+  execute_sql_8:
+    kind: sqlite-execute-sql
+    source: semi_db_8
+    description: Execute a SQL query on SQLite source semi_db_8
+
+  get_all_table_names_8:
+    kind: sqlite-sql
+    source: semi_db_8
+    statement: |
+      SELECT '{' || GROUP_CONCAT(name, ',') || '}' AS table_names
+        FROM sqlite_master
+       WHERE type = 'table'
+         AND name NOT LIKE 'sqlite_%'
+    description: Get names of all tables in SQLite database semi_db_8
+
+  get_table_schema_8:
+    kind: sqlite-sql
+    source: semi_db_8
+    statement: |
+      SELECT
+        m.name                                                     AS table_name,
+        p.name                                                     AS column_name,
+        p.type                                                     AS data_type,
+        p.dflt_value                                               AS column_default,
+        CASE WHEN p."notnull" = 0 THEN 'YES' ELSE 'NO' END         AS is_nullable
+      FROM sqlite_master m
+      JOIN pragma_table_info(m.name) p
+      WHERE m.type = 'table'
+        AND (',' || ? || ',') LIKE ('%,' || m.name || ',%')
+      ORDER BY m.name, p.cid
+    description: Get schema information for specified tables from SQLite database semi_db_8
+    parameters:
+      - name: table_names
+        type: string
+        description: Comma-separated list of table names
+
   execute_sql_metadata:
     kind: postgres-execute-sql
     source: metadata_db
@@ -283,6 +323,11 @@ toolsets:
     - execute_sql_7
     - get_all_table_names_7
     - get_table_schema_7
+
+  semi_db_8_toolset:
+    - execute_sql_8
+    - get_all_table_names_8
+    - get_table_schema_8
 
   metadata_toolset:
     - execute_sql_metadata
