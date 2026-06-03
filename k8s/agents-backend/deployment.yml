@@ -58,15 +58,35 @@ spec:
           resources:
             requests:
               cpu: 250m
-              memory: 800Mi
+              # Up from 800Mi. The app imports ~24 routers including
+              # langchain_core at module scope, which is ~500-800 MB of
+              # resident heap before serving a request. Burst headroom
+              # for in-flight LLM responses pushes it past 1.5Gi.
+              memory: 1Gi
             limits:
               cpu: 500m
-              memory: 1.5Gi
+              # Up from 1.5Gi. OOMKills produced "connection reset by peer"
+              # on the readiness probe — the kernel SIGKILL'd the process
+              # mid-response.
+              memory: 2.5Gi
+          # Generous slack ONLY for the very first time the container comes
+          # up — covers cold-start importing the world without forcing the
+          # liveness probe to be lax once the app is actually running.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 5
+            # 30 * 5s = 150s budget to reach /health for the first time.
+            failureThreshold: 30
           livenessProbe:
             httpGet:
               path: /health
               port: 8000
-            initialDelaySeconds: 30
+            # Once startupProbe succeeds, k8s starts the liveness probe.
+            # Tighter cadence so a genuine hang gets restarted quickly.
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 3
@@ -74,9 +94,12 @@ spec:
             httpGet:
               path: /health
               port: 8000
-            initialDelaySeconds: 30
             periodSeconds: 10
             timeoutSeconds: 5
+            # 2 consecutive failures (20s) before pulling from the Service —
+            # was relying on the default of 3, but the previous slow-response
+            # pattern means we'd rather drop traffic sooner than later.
+            failureThreshold: 2
       volumes:
         - name: backend-data
           emptyDir: {}
