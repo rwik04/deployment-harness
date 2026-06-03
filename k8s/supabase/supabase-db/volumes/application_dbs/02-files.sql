@@ -83,6 +83,43 @@ create table if not exists public.file_editor_states (
     check (jsonb_typeof(content) in ('object', 'array'))
 );
 
+-- Immutable version snapshots for document/spreadsheet history.
+-- These rows back "Version history" style browsing, restore, naming, and copy flows.
+create table if not exists public.file_editor_versions (
+  id uuid default gen_random_uuid() primary key,
+  file_id uuid not null references public.user_files(id) on delete cascade,
+  user_id uuid references auth.users(id) on delete cascade not null,
+  editor_kind text not null,
+  source_format text not null,
+  editor_version bigint not null,
+  snapshot_kind text not null,
+  content jsonb,
+  metadata jsonb not null default '{}'::jsonb,
+  storage_path text,
+  file_size bigint,
+  version_name text,
+  restored_from_version_id uuid references public.file_editor_versions(id) on delete set null,
+  created_at timestamp with time zone default now() not null,
+  updated_at timestamp with time zone default now() not null,
+
+  constraint file_editor_versions_editor_kind_check
+    check (editor_kind in ('document', 'spreadsheet')),
+  constraint file_editor_versions_snapshot_kind_check
+    check (snapshot_kind in ('import', 'save', 'restore', 'copy', 'manual')),
+  constraint file_editor_versions_source_format_length
+    check (char_length(source_format) > 0 and char_length(source_format) <= 50),
+  constraint file_editor_versions_metadata_object
+    check (jsonb_typeof(metadata) = 'object'),
+  constraint file_editor_versions_content_container
+    check (content is null or jsonb_typeof(content) in ('object', 'array')),
+  constraint file_editor_versions_file_size_positive
+    check (file_size is null or file_size >= 0),
+  constraint file_editor_versions_version_name_length
+    check (version_name is null or (char_length(version_name) > 0 and char_length(version_name) <= 255)),
+  constraint file_editor_versions_unique_version
+    unique (file_id, editor_version)
+);
+
 -- Indexes for performance
 create index if not exists user_files_user_id_idx on public.user_files(user_id);
 create index if not exists user_files_file_type_idx on public.user_files(file_type);
@@ -90,6 +127,10 @@ create index if not exists user_files_created_at_idx on public.user_files(create
 create index if not exists file_editor_states_user_id_idx on public.file_editor_states(user_id);
 create index if not exists file_editor_states_editor_kind_idx on public.file_editor_states(editor_kind);
 create index if not exists file_editor_states_updated_at_idx on public.file_editor_states(updated_at desc);
+create index if not exists file_editor_versions_user_id_idx on public.file_editor_versions(user_id);
+create index if not exists file_editor_versions_file_id_created_at_idx on public.file_editor_versions(file_id, created_at desc);
+create index if not exists file_editor_versions_editor_kind_idx on public.file_editor_versions(editor_kind);
+create index if not exists file_editor_versions_editor_version_idx on public.file_editor_versions(file_id, editor_version desc);
 
 -- Function to update updated_at timestamp
 create or replace function public.handle_user_file_update_timestamp()
@@ -119,6 +160,18 @@ begin
 end;
 $$;
 
+create or replace function public.handle_file_editor_version_update_timestamp()
+returns trigger
+security definer
+set search_path = ''
+language plpgsql
+as $$
+begin
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
 -- Trigger to update timestamp on file update
 drop trigger if exists on_user_file_updated_timestamp on public.user_files;
 create trigger on_user_file_updated_timestamp
@@ -132,9 +185,16 @@ create trigger on_file_editor_state_updated_timestamp
   for each row
   execute function public.handle_file_editor_state_update();
 
+drop trigger if exists on_file_editor_version_updated_timestamp on public.file_editor_versions;
+create trigger on_file_editor_version_updated_timestamp
+  before update on public.file_editor_versions
+  for each row
+  execute function public.handle_file_editor_version_update_timestamp();
+
 -- Enable Row Level Security
 alter table public.user_files enable row level security;
 alter table public.file_editor_states enable row level security;
+alter table public.file_editor_versions enable row level security;
 
 
 -- Drop existing policies if they exist (for idempotency)
@@ -146,6 +206,10 @@ drop policy if exists "Users can view own editor states, service_role views all"
 drop policy if exists "Users can insert own editor states, service_role inserts all" on public.file_editor_states;
 drop policy if exists "Users can update own editor states, service_role updates all" on public.file_editor_states;
 drop policy if exists "Users can delete own editor states, service_role deletes all" on public.file_editor_states;
+drop policy if exists "Users can view own editor versions, service_role views all" on public.file_editor_versions;
+drop policy if exists "Users can insert own editor versions, service_role inserts all" on public.file_editor_versions;
+drop policy if exists "Users can update own editor versions, service_role updates all" on public.file_editor_versions;
+drop policy if exists "Users can delete own editor versions, service_role deletes all" on public.file_editor_versions;
 
 -- SELECT policy: Users can only see their own files
 create policy "Users can view own files, service_role views all"
@@ -210,6 +274,38 @@ create policy "Users can update own editor states, service_role updates all"
 
 create policy "Users can delete own editor states, service_role deletes all"
   on public.file_editor_states for delete
+  using (
+    (select public.get_user_id()) = user_id
+    OR (select public.get_user_role()) = 'service_role'
+  );
+
+create policy "Users can view own editor versions, service_role views all"
+  on public.file_editor_versions for select
+  using (
+    (select public.get_user_id()) = user_id
+    OR (select public.get_user_role()) = 'service_role'
+  );
+
+create policy "Users can insert own editor versions, service_role inserts all"
+  on public.file_editor_versions for insert
+  with check (
+    (select public.get_user_id()) = user_id
+    OR (select public.get_user_role()) = 'service_role'
+  );
+
+create policy "Users can update own editor versions, service_role updates all"
+  on public.file_editor_versions for update
+  using (
+    (select public.get_user_id()) = user_id
+    OR (select public.get_user_role()) = 'service_role'
+  )
+  with check (
+    (select public.get_user_id()) = user_id
+    OR (select public.get_user_role()) = 'service_role'
+  );
+
+create policy "Users can delete own editor versions, service_role deletes all"
+  on public.file_editor_versions for delete
   using (
     (select public.get_user_id()) = user_id
     OR (select public.get_user_role()) = 'service_role'
@@ -325,12 +421,40 @@ begin
 end;
 $$;
 
+create or replace function public.handle_file_editor_version_delete()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  version_file_path text;
+begin
+  if old.storage_path is not null then
+    version_file_path := public.extract_file_path(old.storage_path);
+    if version_file_path is not null and version_file_path != '' then
+      delete from storage.objects
+      where bucket_id = 'user-files'
+        and name = version_file_path;
+    end if;
+  end if;
+
+  return old;
+end;
+$$;
+
 -- Create trigger to delete file from storage when file record is deleted
 drop trigger if exists on_user_file_deleted on public.user_files;
 create trigger on_user_file_deleted
   before delete on public.user_files
   for each row
   execute function public.handle_user_file_delete();
+
+drop trigger if exists on_file_editor_version_deleted on public.file_editor_versions;
+create trigger on_file_editor_version_deleted
+  before delete on public.file_editor_versions
+  for each row
+  execute function public.handle_file_editor_version_delete();
 
 -- Set up Storage bucket for user files
 insert into storage.buckets (
