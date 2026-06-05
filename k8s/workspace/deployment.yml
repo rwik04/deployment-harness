@@ -29,6 +29,8 @@ spec:
               value: "8004"
             - name: NODE_ENV
               value: "production"
+            - name: CACHE_BUILD_ID
+              value: "1.0.4"
           envFrom:
             - secretRef:
                 name: workspace-secrets
