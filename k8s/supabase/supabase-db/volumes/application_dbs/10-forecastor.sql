@@ -435,3 +435,13 @@ FOR EACH ROW
 EXECUTE FUNCTION sync_forecastor_step_user_id();
 
 COMMIT;
+
+-- ============================================================================
+-- Projects & Chats refactor — Pre-Phase A: workspace_project_id link (additive,
+-- nullable, no FK; matches meridian convention). Idempotent; safe to re-run.
+-- ============================================================================
+BEGIN;
+ALTER TABLE public.forecastor_chats ADD COLUMN IF NOT EXISTS workspace_project_id uuid;
+CREATE INDEX IF NOT EXISTS idx_forecastor_chats_workspace_project_id
+  ON public.forecastor_chats (workspace_project_id);
+COMMIT;

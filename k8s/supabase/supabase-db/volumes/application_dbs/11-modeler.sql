@@ -154,3 +154,13 @@ FOR EACH ROW
 EXECUTE FUNCTION update_modeler_chat_timestamp();
 
 COMMIT;
+
+-- ============================================================================
+-- Projects & Chats refactor — Pre-Phase A: workspace_project_id link (additive,
+-- nullable, no FK; matches meridian convention). Idempotent; safe to re-run.
+-- ============================================================================
+BEGIN; 
+ALTER TABLE public.modeler_chats ADD COLUMN IF NOT EXISTS workspace_project_id uuid;
+CREATE INDEX IF NOT EXISTS idx_modeler_chats_workspace_project_id
+  ON public.modeler_chats (workspace_project_id);
+COMMIT;

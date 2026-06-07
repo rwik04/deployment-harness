@@ -175,3 +175,13 @@ FOR EACH ROW
 EXECUTE FUNCTION sync_clario_conversation_user_id();
 
 COMMIT;
+
+-- ============================================================================
+-- Projects & Chats refactor — Pre-Phase A: workspace_project_id link (additive,
+-- nullable, no FK; matches meridian convention). Idempotent; safe to re-run.
+-- ============================================================================
+BEGIN;
+ALTER TABLE public.clario_chats ADD COLUMN IF NOT EXISTS workspace_project_id uuid;
+CREATE INDEX IF NOT EXISTS idx_clario_chats_workspace_project_id
+  ON public.clario_chats (workspace_project_id);
+COMMIT;
