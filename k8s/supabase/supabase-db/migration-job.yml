@@ -3,9 +3,17 @@ kind: Job
 metadata:
   name: supabase-db-migration
   namespace: supabase
+  annotations:
+    # Run as an ArgoCD PreSync hook (like supabase-app-migration) so ArgoCD manages
+    # its lifecycle as a hook instead of gating the sync on a synced resource's health.
+    # Previously a plain Job + ttlSecondsAfterFinished: the Job self-deleted after
+    # completing, leaving ArgoCD waiting forever for a "Missing" resource → wedged sync.
+    # Wave 5 keeps init (roles/jwt/etc.) ahead of the app-schema hook (wave 10).
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: "5"
 spec:
   backoffLimit: 3
-  ttlSecondsAfterFinished: 600
   template:
     spec:
       restartPolicy: Never

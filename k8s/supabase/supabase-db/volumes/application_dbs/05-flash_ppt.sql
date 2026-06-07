@@ -847,6 +847,7 @@ COMMIT;
 -- nullable, no FK; matches meridian convention). Idempotent; safe to re-run.
 -- ============================================================================
 BEGIN; 
+SET LOCAL lock_timeout = '3s';  -- Pre-Phase A lock guard
 ALTER TABLE public.flash_presentations ADD COLUMN IF NOT EXISTS workspace_project_id uuid;
 CREATE INDEX IF NOT EXISTS idx_flash_presentations_workspace_project_id
   ON public.flash_presentations (workspace_project_id);

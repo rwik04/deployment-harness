@@ -945,6 +945,7 @@ COMMIT;
 -- nullable, no FK; matches meridian convention). Idempotent; safe to re-run.
 -- ============================================================================
 BEGIN;  
+SET LOCAL lock_timeout = '3s';  -- Pre-Phase A lock guard
 ALTER TABLE public.dash_dashboards ADD COLUMN IF NOT EXISTS workspace_project_id uuid;
 CREATE INDEX IF NOT EXISTS idx_dash_dashboards_workspace_project_id
   ON public.dash_dashboards (workspace_project_id);
