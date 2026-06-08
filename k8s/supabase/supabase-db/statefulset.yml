@@ -400,6 +400,9 @@ spec:
           mountPath: /docker-entrypoint-initdb.d/migrations/99-14-agent_tool_permissions.sql
           subPath: 14-agent_tool_permissions.sql
         - name: app-schemas-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-15-projects.sql
+          subPath: 15-projects.sql
+        - name: app-schemas-vol
           mountPath: /docker-entrypoint-initdb.d/migrations/99-99-pgrst-reload.sql
           subPath: 99-pgrst_reload.sql
 

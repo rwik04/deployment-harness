@@ -852,3 +852,14 @@ ALTER TABLE public.flash_presentations ADD COLUMN IF NOT EXISTS workspace_projec
 CREATE INDEX IF NOT EXISTS idx_flash_presentations_workspace_project_id
   ON public.flash_presentations (workspace_project_id);
 COMMIT;
+
+-- ============================================================================
+-- Projects & Chats refactor — Phase A: project_id link to new public.projects table
+-- (additive, nullable, no FK; matches Pre-Phase A convention). Idempotent.
+-- ============================================================================
+BEGIN;  -- Phase A
+SET LOCAL lock_timeout = '3s';  -- Phase A lock guard
+ALTER TABLE public.flash_presentations ADD COLUMN IF NOT EXISTS project_id uuid;
+CREATE INDEX IF NOT EXISTS idx_flash_presentations_project_id
+  ON public.flash_presentations (project_id);
+COMMIT;

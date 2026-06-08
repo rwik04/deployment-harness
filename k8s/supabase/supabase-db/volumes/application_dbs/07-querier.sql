@@ -485,3 +485,14 @@ ALTER TABLE public.querier_chats ADD COLUMN IF NOT EXISTS workspace_project_id u
 CREATE INDEX IF NOT EXISTS idx_querier_chats_workspace_project_id
   ON public.querier_chats (workspace_project_id);
 COMMIT;
+
+-- ============================================================================
+-- Projects & Chats refactor — Phase A: project_id link to new public.projects table
+-- (additive, nullable, no FK; matches Pre-Phase A convention). Idempotent.
+-- ============================================================================
+BEGIN;  -- Phase A
+SET LOCAL lock_timeout = '3s';  -- Phase A lock guard
+ALTER TABLE public.querier_chats ADD COLUMN IF NOT EXISTS project_id uuid;
+CREATE INDEX IF NOT EXISTS idx_querier_chats_project_id
+  ON public.querier_chats (project_id);
+COMMIT;

@@ -950,3 +950,14 @@ ALTER TABLE public.dash_dashboards ADD COLUMN IF NOT EXISTS workspace_project_id
 CREATE INDEX IF NOT EXISTS idx_dash_dashboards_workspace_project_id
   ON public.dash_dashboards (workspace_project_id);
 COMMIT;
+
+-- ============================================================================
+-- Projects & Chats refactor — Phase A: project_id link to new public.projects table
+-- (additive, nullable, no FK; matches Pre-Phase A convention). Idempotent.
+-- ============================================================================
+BEGIN;  -- Phase A
+SET LOCAL lock_timeout = '3s';  -- Phase A lock guard
+ALTER TABLE public.dash_dashboards ADD COLUMN IF NOT EXISTS project_id uuid;
+CREATE INDEX IF NOT EXISTS idx_dash_dashboards_project_id
+  ON public.dash_dashboards (project_id);
+COMMIT;

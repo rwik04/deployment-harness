@@ -184,3 +184,14 @@ ALTER TABLE public.narrator_chats ADD COLUMN IF NOT EXISTS workspace_project_id 
 CREATE INDEX IF NOT EXISTS idx_narrator_chats_workspace_project_id
   ON public.narrator_chats (workspace_project_id);
 COMMIT;
+
+-- ============================================================================
+-- Projects & Chats refactor — Phase A: project_id link to new public.projects table
+-- (additive, nullable, no FK; matches Pre-Phase A convention). Idempotent.
+-- ============================================================================
+BEGIN;  -- Phase A
+SET LOCAL lock_timeout = '3s';  -- Phase A lock guard
+ALTER TABLE public.narrator_chats ADD COLUMN IF NOT EXISTS project_id uuid;
+CREATE INDEX IF NOT EXISTS idx_narrator_chats_project_id
+  ON public.narrator_chats (project_id);
+COMMIT;

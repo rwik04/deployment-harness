@@ -301,3 +301,14 @@ CREATE TRIGGER meridian_messages_updated_at
   EXECUTE FUNCTION public.meridian_touch_updated_at();
 
 COMMIT;
+
+-- ============================================================================
+-- Projects & Chats refactor — Phase A: project_id link to new public.projects table
+-- (additive, nullable, no FK; matches Pre-Phase A convention). Idempotent.
+-- ============================================================================
+BEGIN;  -- Phase A
+SET LOCAL lock_timeout = '3s';  -- Phase A lock guard
+ALTER TABLE public.meridian_threads ADD COLUMN IF NOT EXISTS project_id uuid;
+CREATE INDEX IF NOT EXISTS idx_meridian_threads_project_id
+  ON public.meridian_threads (project_id);
+COMMIT;
