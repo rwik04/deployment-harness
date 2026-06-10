@@ -123,6 +123,7 @@ CREATE TABLE IF NOT EXISTS public.flash_presentations (
     outlines JSONB,
     layout JSONB,
     structure JSONB,
+    metadata JSONB DEFAULT '{}'::jsonb,
     
     -- Generation parameters
     instructions TEXT,
@@ -136,6 +137,9 @@ CREATE TABLE IF NOT EXISTS public.flash_presentations (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.flash_presentations
+    ADD COLUMN IF NOT EXISTS metadata JSONB DEFAULT '{}'::jsonb;
 
 -- Indexes
 CREATE INDEX IF NOT EXISTS idx_flash_presentations_user 
