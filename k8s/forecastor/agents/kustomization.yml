@@ -10,4 +10,4 @@ resources:
 images:
 - name: forecastor-agent
   newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/forecastor-agent
-  newTag: sha-7c88a5b
+  newTag: sha-568a3ba
