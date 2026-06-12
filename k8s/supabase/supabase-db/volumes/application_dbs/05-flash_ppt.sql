@@ -867,3 +867,145 @@ ALTER TABLE public.flash_presentations ADD COLUMN IF NOT EXISTS project_id uuid;
 CREATE INDEX IF NOT EXISTS idx_flash_presentations_project_id
   ON public.flash_presentations (project_id);
 COMMIT;
+
+-- ============================================================================
+-- Presentation Version History — flash_presentation_versions (additive).
+-- Each row is a full snapshot {"presentation": {...}, "slides": [...]} of the
+-- editable state at the moment of a write. Append-only for users (no UPDATE
+-- policy; DELETE is service_role-only for future pruning). Idempotent.
+-- ============================================================================
+BEGIN;
+SET LOCAL lock_timeout = '3s';
+
+CREATE TABLE IF NOT EXISTS public.flash_presentation_versions (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    presentation_id UUID NOT NULL REFERENCES public.flash_presentations(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    created_by UUID,
+    version_number INTEGER NOT NULL,
+    change_kind TEXT NOT NULL,
+    change_summary TEXT,
+    restored_from_version INTEGER,
+    snapshot JSONB NOT NULL,
+    snapshot_hash TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- TEXT + CHECK (not enum) so this re-run migration can evolve allowed kinds
+-- via DROP/ADD CONSTRAINT (ALTER TYPE ... ADD VALUE can't run in these blocks).
+ALTER TABLE public.flash_presentation_versions
+    DROP CONSTRAINT IF EXISTS flash_presentation_versions_kind_check;
+ALTER TABLE public.flash_presentation_versions
+    ADD CONSTRAINT flash_presentation_versions_kind_check
+    CHECK (change_kind IN ('generate', 'update', 'edit_content', 'edit_global', 'restore', 'derive'));
+
+ALTER TABLE public.flash_presentation_versions
+    DROP CONSTRAINT IF EXISTS flash_presentation_versions_unique_number;
+ALTER TABLE public.flash_presentation_versions
+    ADD CONSTRAINT flash_presentation_versions_unique_number
+    UNIQUE (presentation_id, version_number);
+
+CREATE INDEX IF NOT EXISTS idx_flash_pres_versions_pres_num
+    ON public.flash_presentation_versions(presentation_id, version_number DESC);
+CREATE INDEX IF NOT EXISTS idx_flash_pres_versions_user
+    ON public.flash_presentation_versions(user_id);
+
+ALTER TABLE public.flash_presentation_versions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Presentation versions select policy" ON public.flash_presentation_versions;
+DROP POLICY IF EXISTS "Presentation versions insert policy" ON public.flash_presentation_versions;
+DROP POLICY IF EXISTS "Presentation versions delete policy" ON public.flash_presentation_versions;
+
+CREATE POLICY "Presentation versions select policy"
+    ON public.flash_presentation_versions FOR SELECT
+    USING (
+        (select public.get_user_id()) = user_id
+        OR (select public.get_user_role()) = 'service_role'
+    );
+
+CREATE POLICY "Presentation versions insert policy"
+    ON public.flash_presentation_versions FOR INSERT
+    WITH CHECK (
+        (select public.get_user_id()) = user_id
+        OR (select public.get_user_role()) = 'service_role'
+    );
+
+CREATE POLICY "Presentation versions delete policy"
+    ON public.flash_presentation_versions FOR DELETE
+    USING ((select public.get_user_role()) = 'service_role');
+
+-- Race-tolerant version creation with head-hash dedupe (absorbs the editor's
+-- 2s autosave loop). SECURITY INVOKER: RLS on both tables applies to caller.
+CREATE OR REPLACE FUNCTION public.flash_create_presentation_version(
+    p_presentation_id UUID,
+    p_change_kind TEXT,
+    p_snapshot JSONB,
+    p_snapshot_hash TEXT,
+    p_change_summary TEXT DEFAULT NULL,
+    p_restored_from_version INTEGER DEFAULT NULL
+)
+RETURNS public.flash_presentation_versions
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+DECLARE
+    v_owner UUID;
+    v_head public.flash_presentation_versions;
+    v_row public.flash_presentation_versions;
+    v_attempt INT := 0;
+BEGIN
+    SELECT p.user_id INTO v_owner
+    FROM public.flash_presentations p
+    WHERE p.id = p_presentation_id;
+    IF v_owner IS NULL THEN
+        RAISE EXCEPTION 'presentation not found';
+    END IF;
+
+    -- Serialize version creation per presentation: MAX+1 alone races under
+    -- concurrent writers and exhausts the unique_violation retries. Lock is
+    -- released at transaction end.
+    PERFORM pg_advisory_xact_lock(hashtext('flash_pres_ver'), hashtext(p_presentation_id::text));
+
+    SELECT * INTO v_head
+    FROM public.flash_presentation_versions v
+    WHERE v.presentation_id = p_presentation_id
+    ORDER BY v.version_number DESC
+    LIMIT 1;
+    IF v_head.id IS NOT NULL
+       AND v_head.snapshot_hash = p_snapshot_hash
+       AND p_change_kind <> 'restore' THEN
+        RETURN v_head;
+    END IF;
+
+    LOOP
+        v_attempt := v_attempt + 1;
+        BEGIN
+            INSERT INTO public.flash_presentation_versions (
+                presentation_id, user_id, created_by, version_number,
+                change_kind, change_summary, restored_from_version,
+                snapshot, snapshot_hash
+            )
+            VALUES (
+                p_presentation_id,
+                v_owner,
+                COALESCE((select public.get_user_id()), v_owner),
+                COALESCE((
+                    SELECT MAX(v.version_number)
+                    FROM public.flash_presentation_versions v
+                    WHERE v.presentation_id = p_presentation_id
+                ), 0) + 1,
+                p_change_kind, p_change_summary, p_restored_from_version,
+                p_snapshot, p_snapshot_hash
+            )
+            RETURNING * INTO v_row;
+            RETURN v_row;
+        EXCEPTION WHEN unique_violation THEN
+            IF v_attempt >= 3 THEN
+                RAISE;
+            END IF;
+        END;
+    END LOOP;
+END;
+$$;
+
+COMMIT;
