@@ -888,8 +888,13 @@ CREATE TABLE IF NOT EXISTS public.flash_presentation_versions (
     restored_from_version INTEGER,
     snapshot JSONB NOT NULL,
     snapshot_hash TEXT NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Coalescing support for deployments created before updated_at existed.
+ALTER TABLE public.flash_presentation_versions
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
 -- TEXT + CHECK (not enum) so this re-run migration can evolve allowed kinds
 -- via DROP/ADD CONSTRAINT (ALTER TYPE ... ADD VALUE can't run in these blocks).
@@ -914,6 +919,7 @@ ALTER TABLE public.flash_presentation_versions ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Presentation versions select policy" ON public.flash_presentation_versions;
 DROP POLICY IF EXISTS "Presentation versions insert policy" ON public.flash_presentation_versions;
+DROP POLICY IF EXISTS "Presentation versions update policy" ON public.flash_presentation_versions;
 DROP POLICY IF EXISTS "Presentation versions delete policy" ON public.flash_presentation_versions;
 
 CREATE POLICY "Presentation versions select policy"
@@ -930,12 +936,31 @@ CREATE POLICY "Presentation versions insert policy"
         OR (select public.get_user_role()) = 'service_role'
     );
 
+-- UPDATE is required by the 5-minute coalescing in
+-- flash_create_presentation_version (SECURITY INVOKER), which folds rapid
+-- successive edits into the head version instead of inserting a row each time.
+CREATE POLICY "Presentation versions update policy"
+    ON public.flash_presentation_versions FOR UPDATE
+    USING (
+        (select public.get_user_id()) = user_id
+        OR (select public.get_user_role()) = 'service_role'
+    )
+    WITH CHECK (
+        (select public.get_user_id()) = user_id
+        OR (select public.get_user_role()) = 'service_role'
+    );
+
 CREATE POLICY "Presentation versions delete policy"
     ON public.flash_presentation_versions FOR DELETE
     USING ((select public.get_user_role()) = 'service_role');
 
 -- Race-tolerant version creation with head-hash dedupe (absorbs the editor's
--- 2s autosave loop). SECURITY INVOKER: RLS on both tables applies to caller.
+-- 2s autosave loop) and Docs-style session coalescing: edits landing within
+-- 5 minutes of the head version fold into it (snapshot replaced, updated_at
+-- refreshed) instead of inserting a row. A new version row is created only
+-- when >= 5 minutes have passed since the head was created, or when either
+-- side is a hard boundary kind (generate/restore/derive).
+-- SECURITY INVOKER: RLS on both tables applies to caller.
 CREATE OR REPLACE FUNCTION public.flash_create_presentation_version(
     p_presentation_id UUID,
     p_change_kind TEXT,
@@ -975,6 +1000,25 @@ BEGIN
        AND v_head.snapshot_hash = p_snapshot_hash
        AND p_change_kind <> 'restore' THEN
         RETURN v_head;
+    END IF;
+
+    -- Session coalescing: fold this change into the head version when the
+    -- head was created < 5 minutes ago and neither side is a boundary kind.
+    -- created_at is deliberately NOT refreshed, so continuous editing still
+    -- produces a new version every 5 minutes.
+    IF v_head.id IS NOT NULL
+       AND p_change_kind NOT IN ('generate', 'restore', 'derive')
+       AND v_head.change_kind NOT IN ('generate', 'restore', 'derive')
+       AND v_head.created_at > (NOW() - INTERVAL '5 minutes') THEN
+        UPDATE public.flash_presentation_versions v
+        SET snapshot = p_snapshot,
+            snapshot_hash = p_snapshot_hash,
+            change_kind = p_change_kind,
+            change_summary = COALESCE(p_change_summary, v.change_summary),
+            updated_at = NOW()
+        WHERE v.id = v_head.id
+        RETURNING * INTO v_row;
+        RETURN v_row;
     END IF;
 
     LOOP
