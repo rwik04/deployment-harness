@@ -954,17 +954,123 @@ CREATE POLICY "Presentation versions delete policy"
     ON public.flash_presentation_versions FOR DELETE
     USING ((select public.get_user_role()) = 'service_role');
 
+-- ============================================================================
+-- Content-addressed slide storage (compaction).
+-- Instead of re-storing every slide body in each version's full snapshot, each
+-- unique slide body is stored ONCE in flash_slide_blobs keyed by a content
+-- hash, and a version references an ordered TEXT[] of those hashes. The
+-- {"presentation","slides"} snapshot is reconstructed on read
+-- (flash_get_presentation_version), so the API contract is unchanged.
+-- ============================================================================
+
+-- Per-version pointers into the blob store. snapshot is kept (nullable) as a
+-- safety net during rollout; phase 2 drops it once reconstruction is verified.
+ALTER TABLE public.flash_presentation_versions
+    ADD COLUMN IF NOT EXISTS presentation_data JSONB,
+    ADD COLUMN IF NOT EXISTS slide_hashes TEXT[];
+ALTER TABLE public.flash_presentation_versions
+    ALTER COLUMN snapshot DROP NOT NULL;
+
+-- Content-addressed slide bodies. Scoped per presentation so RLS is a simple
+-- ownership check and blobs are reclaimed via ON DELETE CASCADE.
+CREATE TABLE IF NOT EXISTS public.flash_slide_blobs (
+    presentation_id UUID NOT NULL REFERENCES public.flash_presentations(id) ON DELETE CASCADE,
+    content_hash TEXT NOT NULL,
+    body JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (presentation_id, content_hash)
+);
+
+CREATE INDEX IF NOT EXISTS idx_flash_slide_blobs_pres
+    ON public.flash_slide_blobs(presentation_id);
+
+ALTER TABLE public.flash_slide_blobs ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Slide blobs select policy" ON public.flash_slide_blobs;
+DROP POLICY IF EXISTS "Slide blobs insert policy" ON public.flash_slide_blobs;
+DROP POLICY IF EXISTS "Slide blobs delete policy" ON public.flash_slide_blobs;
+
+CREATE POLICY "Slide blobs select policy"
+    ON public.flash_slide_blobs FOR SELECT
+    USING (
+        (select public.get_user_role()) = 'service_role'
+        OR EXISTS (
+            SELECT 1 FROM public.flash_presentations p
+            WHERE p.id = flash_slide_blobs.presentation_id
+              AND p.user_id = (select public.get_user_id())
+        )
+    );
+
+CREATE POLICY "Slide blobs insert policy"
+    ON public.flash_slide_blobs FOR INSERT
+    WITH CHECK (
+        (select public.get_user_role()) = 'service_role'
+        OR EXISTS (
+            SELECT 1 FROM public.flash_presentations p
+            WHERE p.id = flash_slide_blobs.presentation_id
+              AND p.user_id = (select public.get_user_id())
+        )
+    );
+
+CREATE POLICY "Slide blobs delete policy"
+    ON public.flash_slide_blobs FOR DELETE
+    USING (
+        (select public.get_user_role()) = 'service_role'
+        OR EXISTS (
+            SELECT 1 FROM public.flash_presentations p
+            WHERE p.id = flash_slide_blobs.presentation_id
+              AND p.user_id = (select public.get_user_id())
+        )
+    );
+
+-- Canonical content hash for a slide body. Strips the volatile id/presentation_id
+-- (regenerated on every delete + bulk insert) so unchanged slides dedupe. jsonb
+-- ::text is normalized (sorted keys), so this is reproducible across callers.
+-- digest() lives in the extensions schema (functions run with search_path = '').
+CREATE OR REPLACE FUNCTION public.flash_slide_content_hash(p_body JSONB)
+RETURNS TEXT
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $$
+    SELECT encode(
+        extensions.digest(((p_body - 'id') - 'presentation_id')::text, 'sha256'),
+        'hex'
+    );
+$$;
+
+-- Drop blob rows for a presentation no longer referenced by any of its versions
+-- (e.g. after a session-coalescing fold replaces a head version's slide set).
+CREATE OR REPLACE FUNCTION public.flash_gc_slide_blobs(p_presentation_id UUID)
+RETURNS void
+LANGUAGE sql
+SET search_path = ''
+AS $$
+    DELETE FROM public.flash_slide_blobs b
+    WHERE b.presentation_id = p_presentation_id
+      AND NOT EXISTS (
+          SELECT 1 FROM public.flash_presentation_versions v
+          WHERE v.presentation_id = p_presentation_id
+            AND b.content_hash = ANY(v.slide_hashes)
+      );
+$$;
+
 -- Race-tolerant version creation with head-hash dedupe (absorbs the editor's
 -- 2s autosave loop) and Docs-style session coalescing: edits landing within
--- 5 minutes of the head version fold into it (snapshot replaced, updated_at
--- refreshed) instead of inserting a row. A new version row is created only
--- when >= 5 minutes have passed since the head was created, or when either
+-- 5 minutes of the head version fold into it (head row updated in place,
+-- updated_at refreshed) instead of inserting a row. A new version row is created
+-- only when >= 5 minutes have passed since the head was created, or when either
 -- side is a hard boundary kind (generate/restore/derive).
 -- SECURITY INVOKER: RLS on both tables applies to caller.
+-- Slides arrive as p_slides (a JSONB array) and are content-addressed into
+-- flash_slide_blobs; the presentation body (p_presentation) is stored inline in
+-- presentation_data. p_snapshot_hash (computed by the caller over the full
+-- snapshot, volatile fields stripped) still drives head dedupe and coalescing.
 CREATE OR REPLACE FUNCTION public.flash_create_presentation_version(
     p_presentation_id UUID,
     p_change_kind TEXT,
-    p_snapshot JSONB,
+    p_presentation JSONB,
+    p_slides JSONB,
     p_snapshot_hash TEXT,
     p_change_summary TEXT DEFAULT NULL,
     p_restored_from_version INTEGER DEFAULT NULL
@@ -978,6 +1084,7 @@ DECLARE
     v_head public.flash_presentation_versions;
     v_row public.flash_presentation_versions;
     v_attempt INT := 0;
+    v_slide_hashes TEXT[];
 BEGIN
     SELECT p.user_id INTO v_owner
     FROM public.flash_presentations p
@@ -1002,6 +1109,17 @@ BEGIN
         RETURN v_head;
     END IF;
 
+    -- Content-address the slides: store each unique body once and build the
+    -- ordered list of hashes this version points at.
+    INSERT INTO public.flash_slide_blobs (presentation_id, content_hash, body)
+    SELECT p_presentation_id, public.flash_slide_content_hash(e.slide), e.slide
+    FROM jsonb_array_elements(COALESCE(p_slides, '[]'::jsonb)) AS e(slide)
+    ON CONFLICT (presentation_id, content_hash) DO NOTHING;
+
+    SELECT COALESCE(array_agg(public.flash_slide_content_hash(e.slide) ORDER BY e.ord), '{}')
+    INTO v_slide_hashes
+    FROM jsonb_array_elements(COALESCE(p_slides, '[]'::jsonb)) WITH ORDINALITY AS e(slide, ord);
+
     -- Session coalescing: fold this change into the head version when the
     -- head was created < 5 minutes ago and neither side is a boundary kind.
     -- created_at is deliberately NOT refreshed, so continuous editing still
@@ -1011,13 +1129,16 @@ BEGIN
        AND v_head.change_kind NOT IN ('generate', 'restore', 'derive')
        AND v_head.created_at > (NOW() - INTERVAL '5 minutes') THEN
         UPDATE public.flash_presentation_versions v
-        SET snapshot = p_snapshot,
+        SET presentation_data = p_presentation,
+            slide_hashes = v_slide_hashes,
+            snapshot = NULL,
             snapshot_hash = p_snapshot_hash,
             change_kind = p_change_kind,
             change_summary = COALESCE(p_change_summary, v.change_summary),
             updated_at = NOW()
         WHERE v.id = v_head.id
         RETURNING * INTO v_row;
+        PERFORM public.flash_gc_slide_blobs(p_presentation_id);
         RETURN v_row;
     END IF;
 
@@ -1027,7 +1148,7 @@ BEGIN
             INSERT INTO public.flash_presentation_versions (
                 presentation_id, user_id, created_by, version_number,
                 change_kind, change_summary, restored_from_version,
-                snapshot, snapshot_hash
+                presentation_data, slide_hashes, snapshot_hash
             )
             VALUES (
                 p_presentation_id,
@@ -1039,9 +1160,12 @@ BEGIN
                     WHERE v.presentation_id = p_presentation_id
                 ), 0) + 1,
                 p_change_kind, p_change_summary, p_restored_from_version,
-                p_snapshot, p_snapshot_hash
+                p_presentation, v_slide_hashes, p_snapshot_hash
             )
             RETURNING * INTO v_row;
+            -- A fresh INSERT only adds blob references, so it cannot orphan a
+            -- blob; GC runs only in the fold branch (which overwrites a head's
+            -- slide_hashes).
             RETURN v_row;
         EXCEPTION WHEN unique_violation THEN
             IF v_attempt >= 3 THEN
@@ -1051,5 +1175,68 @@ BEGIN
     END LOOP;
 END;
 $$;
+
+-- Drop the prior signature (p_snapshot JSONB) so the changed parameter list
+-- doesn't leave an orphaned overload that PostgREST could resolve ambiguously.
+DROP FUNCTION IF EXISTS public.flash_create_presentation_version(UUID, TEXT, JSONB, TEXT, TEXT, INTEGER);
+
+-- Reconstruct a version's full snapshot {"presentation","slides"} from its
+-- content-addressed parts, so the API layer keeps reading version.snapshot.
+-- SECURITY INVOKER: RLS on both tables applies to the caller.
+CREATE OR REPLACE FUNCTION public.flash_get_presentation_version(
+    p_presentation_id UUID,
+    p_version_number INTEGER
+)
+RETURNS JSONB
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+    SELECT (to_jsonb(v) - 'snapshot' - 'presentation_data' - 'slide_hashes')
+        || jsonb_build_object(
+        'snapshot', jsonb_build_object(
+            'presentation', v.presentation_data,
+            'slides', COALESCE((
+                SELECT jsonb_agg(b.body ORDER BY h.ord)
+                FROM unnest(v.slide_hashes) WITH ORDINALITY AS h(hash, ord)
+                JOIN public.flash_slide_blobs b
+                  ON b.presentation_id = v.presentation_id
+                 AND b.content_hash = h.hash
+            ), '[]'::jsonb)
+        )
+    )
+    FROM public.flash_presentation_versions v
+    WHERE v.presentation_id = p_presentation_id
+      AND v.version_number = p_version_number;
+$$;
+
+-- One-time backfill of content-addressed storage from existing full snapshots.
+-- Idempotent: only touches rows not yet migrated (slide_hashes IS NULL). The
+-- snapshot column is retained as a safety net until phase 2 drops it.
+DO $$
+DECLARE
+    r RECORD;
+BEGIN
+    FOR r IN
+        SELECT id, presentation_id, snapshot
+        FROM public.flash_presentation_versions
+        WHERE slide_hashes IS NULL AND snapshot IS NOT NULL
+    LOOP
+        INSERT INTO public.flash_slide_blobs (presentation_id, content_hash, body)
+        SELECT r.presentation_id, public.flash_slide_content_hash(e.slide), e.slide
+        FROM jsonb_array_elements(COALESCE(r.snapshot->'slides', '[]'::jsonb)) AS e(slide)
+        ON CONFLICT (presentation_id, content_hash) DO NOTHING;
+
+        UPDATE public.flash_presentation_versions
+        SET presentation_data = r.snapshot->'presentation',
+            slide_hashes = COALESCE((
+                SELECT array_agg(public.flash_slide_content_hash(e.slide) ORDER BY e.ord)
+                FROM jsonb_array_elements(COALESCE(r.snapshot->'slides', '[]'::jsonb))
+                    WITH ORDINALITY AS e(slide, ord)
+            ), '{}')
+        WHERE id = r.id;
+    END LOOP;
+END $$;
 
 COMMIT;
