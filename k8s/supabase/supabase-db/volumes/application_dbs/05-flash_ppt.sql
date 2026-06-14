@@ -963,13 +963,14 @@ CREATE POLICY "Presentation versions delete policy"
 -- (flash_get_presentation_version), so the API contract is unchanged.
 -- ============================================================================
 
--- Per-version pointers into the blob store. snapshot is kept (nullable) as a
--- safety net during rollout; phase 2 drops it once reconstruction is verified.
+-- Per-version pointers into the blob store. Slides are content-addressed in
+-- flash_slide_blobs; the small presentation body is stored inline here. The
+-- legacy `snapshot` column is dropped at the end of this file (phase 2); it is
+-- referenced only behind column-existence guards so the migration re-runs safely
+-- once it is gone.
 ALTER TABLE public.flash_presentation_versions
     ADD COLUMN IF NOT EXISTS presentation_data JSONB,
     ADD COLUMN IF NOT EXISTS slide_hashes TEXT[];
-ALTER TABLE public.flash_presentation_versions
-    ALTER COLUMN snapshot DROP NOT NULL;
 
 -- Content-addressed slide bodies. Scoped per presentation so RLS is a simple
 -- ownership check and blobs are reclaimed via ON DELETE CASCADE.
@@ -1131,7 +1132,6 @@ BEGIN
         UPDATE public.flash_presentation_versions v
         SET presentation_data = p_presentation,
             slide_hashes = v_slide_hashes,
-            snapshot = NULL,
             snapshot_hash = p_snapshot_hash,
             change_kind = p_change_kind,
             change_summary = COALESCE(p_change_summary, v.change_summary),
@@ -1212,31 +1212,51 @@ AS $$
 $$;
 
 -- One-time backfill of content-addressed storage from existing full snapshots.
--- Idempotent: only touches rows not yet migrated (slide_hashes IS NULL). The
--- snapshot column is retained as a safety net until phase 2 drops it.
+-- Idempotent: only touches rows not yet migrated (slide_hashes IS NULL). Guarded
+-- by a column-existence check so it is a no-op after phase 2 drops `snapshot`.
 DO $$
 DECLARE
     r RECORD;
 BEGIN
-    FOR r IN
-        SELECT id, presentation_id, snapshot
-        FROM public.flash_presentation_versions
-        WHERE slide_hashes IS NULL AND snapshot IS NOT NULL
-    LOOP
-        INSERT INTO public.flash_slide_blobs (presentation_id, content_hash, body)
-        SELECT r.presentation_id, public.flash_slide_content_hash(e.slide), e.slide
-        FROM jsonb_array_elements(COALESCE(r.snapshot->'slides', '[]'::jsonb)) AS e(slide)
-        ON CONFLICT (presentation_id, content_hash) DO NOTHING;
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'flash_presentation_versions'
+          AND column_name = 'snapshot'
+    ) THEN
+        FOR r IN
+            SELECT id, presentation_id, snapshot
+            FROM public.flash_presentation_versions
+            WHERE slide_hashes IS NULL AND snapshot IS NOT NULL
+        LOOP
+            INSERT INTO public.flash_slide_blobs (presentation_id, content_hash, body)
+            SELECT r.presentation_id, public.flash_slide_content_hash(e.slide), e.slide
+            FROM jsonb_array_elements(COALESCE(r.snapshot->'slides', '[]'::jsonb)) AS e(slide)
+            ON CONFLICT (presentation_id, content_hash) DO NOTHING;
 
-        UPDATE public.flash_presentation_versions
-        SET presentation_data = r.snapshot->'presentation',
-            slide_hashes = COALESCE((
-                SELECT array_agg(public.flash_slide_content_hash(e.slide) ORDER BY e.ord)
-                FROM jsonb_array_elements(COALESCE(r.snapshot->'slides', '[]'::jsonb))
-                    WITH ORDINALITY AS e(slide, ord)
-            ), '{}')
-        WHERE id = r.id;
-    END LOOP;
+            UPDATE public.flash_presentation_versions
+            SET presentation_data = r.snapshot->'presentation',
+                slide_hashes = COALESCE((
+                    SELECT array_agg(public.flash_slide_content_hash(e.slide) ORDER BY e.ord)
+                    FROM jsonb_array_elements(COALESCE(r.snapshot->'slides', '[]'::jsonb))
+                        WITH ORDINALITY AS e(slide, ord)
+                ), '{}')
+            WHERE id = r.id;
+        END LOOP;
+    END IF;
 END $$;
+
+-- ============================================================================
+-- Phase 2 — reclaim storage. Runs after the backfill has populated every row's
+-- presentation_data + slide_hashes. Enforces the not-null invariant and drops
+-- the now-redundant inline snapshot. Idempotent: SET NOT NULL is a no-op once
+-- set, DROP COLUMN IF EXISTS a no-op once gone. The snapshot column is the
+-- rollback/compare safety net, so this block ships only after phase 1 is
+-- verified in prod (reconstruction confirmed lossless).
+ALTER TABLE public.flash_presentation_versions
+    ALTER COLUMN presentation_data SET NOT NULL,
+    ALTER COLUMN slide_hashes SET NOT NULL;
+ALTER TABLE public.flash_presentation_versions
+    DROP COLUMN IF EXISTS snapshot;
 
 COMMIT;
