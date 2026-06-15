@@ -403,6 +403,9 @@ spec:
           mountPath: /docker-entrypoint-initdb.d/migrations/99-15-projects.sql
           subPath: 15-projects.sql
         - name: app-schemas-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-16-meridian-schedules.sql
+          subPath: 16-meridian-schedules.sql
+        - name: app-schemas-vol
           mountPath: /docker-entrypoint-initdb.d/migrations/99-99-pgrst-reload.sql
           subPath: 99-pgrst_reload.sql
 
