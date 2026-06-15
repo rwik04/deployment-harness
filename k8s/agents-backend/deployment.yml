@@ -52,6 +52,10 @@ spec:
           env:
             - name: RATE_LIMIT_PER_MINUTE
               value: "5000"
+            # Debug: Task-Bar-only test — keep the Auto-Schedule poller off so
+            # nothing fires (no meridian dependency). Flip to "true" to enable.
+            - name: MERIDIAN_SCHEDULER_ENABLED
+              value: "false"
           volumeMounts:
             - name: backend-data
               mountPath: /data
