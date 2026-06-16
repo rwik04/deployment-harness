@@ -12,4 +12,4 @@ images:
   newTag: sha-a35f79e
 - name: toolbox-sqlite-seed
   newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/toolbox-data-loader
-  newTag: sqlite-seed-v2
+  newTag: sqlite-seed-v3
