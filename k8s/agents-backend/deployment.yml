@@ -52,10 +52,10 @@ spec:
           env:
             - name: RATE_LIMIT_PER_MINUTE
               value: "5000"
-            # Debug: Task-Bar-only test — keep the Auto-Schedule poller off so
-            # nothing fires (no meridian dependency). Flip to "true" to enable.
-            - name: MERIDIAN_SCHEDULER_ENABLED
-              value: "false"
+            # Tasks page firing poller. Runs on every replica; the
+            # claim_due_tasks RPC (FOR UPDATE SKIP LOCKED) makes that safe.
+            - name: TASK_SCHEDULER_ENABLED
+              value: "true"
           volumeMounts:
             - name: backend-data
               mountPath: /data
