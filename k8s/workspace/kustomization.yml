@@ -11,4 +11,4 @@ resources:
 images:
 - name: workspace
   newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/workspace
-  newTag: agent-5
+  newTag: sha-d1bd2de
