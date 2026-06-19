@@ -154,12 +154,54 @@ CREATE INDEX IF NOT EXISTS idx_meridian_activity_event_type
   ON public.meridian_activity_events (event_type);
 
 -- ============================================================================
+-- 4. TASK NARRATION ITEMS
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.meridian_task_narration_items (
+  id uuid PRIMARY KEY,
+  thread_id uuid NOT NULL REFERENCES public.meridian_threads (thread_id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES auth.users (id) ON DELETE CASCADE,
+  workspace_project_id uuid NOT NULL,
+  meridian_project_id uuid NOT NULL,
+  sequence integer NOT NULL,
+  title text NOT NULL,
+  summary_markdown text NOT NULL DEFAULT '',
+  status text NOT NULL DEFAULT 'updated',
+  task_kind text NOT NULL DEFAULT 'general',
+  related_message_ids text[] NOT NULL DEFAULT ARRAY[]::text[],
+  related_activity_ids text[] NOT NULL DEFAULT ARRAY[]::text[],
+  revision integer NOT NULL DEFAULT 1,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+
+  CONSTRAINT meridian_task_narration_title_length
+    CHECK (char_length(title) > 0 AND char_length(title) <= 500),
+  CONSTRAINT meridian_task_narration_status_value
+    CHECK (status IN ('planned', 'in_progress', 'completed', 'updated', 'blocked')),
+  CONSTRAINT meridian_task_narration_kind_value
+    CHECK (task_kind IN ('financial', 'analysis', 'data', 'reporting', 'general'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_meridian_task_narration_thread_id
+  ON public.meridian_task_narration_items (thread_id);
+
+CREATE INDEX IF NOT EXISTS idx_meridian_task_narration_user_id
+  ON public.meridian_task_narration_items (user_id);
+
+CREATE INDEX IF NOT EXISTS idx_meridian_task_narration_thread_sequence
+  ON public.meridian_task_narration_items (thread_id, sequence);
+
+CREATE INDEX IF NOT EXISTS idx_meridian_task_narration_updated_at
+  ON public.meridian_task_narration_items (updated_at DESC);
+
+-- ============================================================================
 -- ROW LEVEL SECURITY (matches deep_search.sql / profiles.sql)
 -- ============================================================================
 
 ALTER TABLE public.meridian_threads ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.meridian_messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.meridian_activity_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.meridian_task_narration_items ENABLE ROW LEVEL SECURITY;
 
 -- Threads
 DROP POLICY IF EXISTS "Meridian threads select policy" ON public.meridian_threads;
@@ -272,6 +314,43 @@ CREATE POLICY "Meridian activity delete policy"
     OR (SELECT public.get_user_role()) = 'service_role'
   );
 
+-- Task narration
+DROP POLICY IF EXISTS "Meridian task narration select policy" ON public.meridian_task_narration_items;
+CREATE POLICY "Meridian task narration select policy"
+  ON public.meridian_task_narration_items FOR SELECT
+  USING (
+    (SELECT public.get_user_id()) = user_id
+    OR (SELECT public.get_user_role()) = 'service_role'
+  );
+
+DROP POLICY IF EXISTS "Meridian task narration insert policy" ON public.meridian_task_narration_items;
+CREATE POLICY "Meridian task narration insert policy"
+  ON public.meridian_task_narration_items FOR INSERT
+  WITH CHECK (
+    (SELECT public.get_user_id()) = user_id
+    OR (SELECT public.get_user_role()) = 'service_role'
+  );
+
+DROP POLICY IF EXISTS "Meridian task narration update policy" ON public.meridian_task_narration_items;
+CREATE POLICY "Meridian task narration update policy"
+  ON public.meridian_task_narration_items FOR UPDATE
+  USING (
+    (SELECT public.get_user_id()) = user_id
+    OR (SELECT public.get_user_role()) = 'service_role'
+  )
+  WITH CHECK (
+    (SELECT public.get_user_id()) = user_id
+    OR (SELECT public.get_user_role()) = 'service_role'
+  );
+
+DROP POLICY IF EXISTS "Meridian task narration delete policy" ON public.meridian_task_narration_items;
+CREATE POLICY "Meridian task narration delete policy"
+  ON public.meridian_task_narration_items FOR DELETE
+  USING (
+    (SELECT public.get_user_id()) = user_id
+    OR (SELECT public.get_user_role()) = 'service_role'
+  );
+
 -- ============================================================================
 -- TRIGGERS (updated_at)
 -- ============================================================================
@@ -297,6 +376,12 @@ CREATE TRIGGER meridian_threads_updated_at
 DROP TRIGGER IF EXISTS meridian_messages_updated_at ON public.meridian_messages;
 CREATE TRIGGER meridian_messages_updated_at
   BEFORE UPDATE ON public.meridian_messages
+  FOR EACH ROW
+  EXECUTE FUNCTION public.meridian_touch_updated_at();
+
+DROP TRIGGER IF EXISTS meridian_task_narration_updated_at ON public.meridian_task_narration_items;
+CREATE TRIGGER meridian_task_narration_updated_at
+  BEFORE UPDATE ON public.meridian_task_narration_items
   FOR EACH ROW
   EXECUTE FUNCTION public.meridian_touch_updated_at();
 
