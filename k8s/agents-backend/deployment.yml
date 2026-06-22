@@ -56,6 +56,13 @@ spec:
             # claim_due_tasks RPC (FOR UPDATE SKIP LOCKED) makes that safe.
             - name: TASK_SCHEDULER_ENABLED
               value: "true"
+            # JWT secret the scheduler signs minted user tokens with. Sourced
+            # from the supabase store (= GoTrue's JWT_SECRET) so it can't drift.
+            - name: SUPABASE_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: agents-backend-supabase-jwt
+                  key: SUPABASE_JWT_SECRET
           volumeMounts:
             - name: backend-data
               mountPath: /data
