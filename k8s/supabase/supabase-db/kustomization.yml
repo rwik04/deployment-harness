@@ -38,6 +38,7 @@ configMapGenerator:
       - volumes/application_dbs/14-agent_tool_permissions.sql
       - volumes/application_dbs/15-projects.sql
       - volumes/application_dbs/16-tasks.sql
+      - volumes/application_dbs/17-token_usage.sql
       - volumes/application_dbs/99-pgrst_reload.sql
       - volumes/application_dbs/extensions.sql
 
