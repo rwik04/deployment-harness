@@ -240,8 +240,9 @@ INSERT INTO public.agent_tools (id, connector_id, name, category, description, d
   ('slack.list_channel_messages', 'slack', 'list_channel_messages', 'read',  'Read past messages in a public Slack channel (requires channels:history).',              'auto',     20),
   ('slack.list_users',            'slack', 'list_users',            'read',  'List members of the Slack workspace.',                                                   'auto',     30),
   ('slack.get_user',              'slack', 'get_user',              'read',  'Fetch a Slack user''s profile (including email when users:read.email was granted).',     'auto',     40),
-  ('slack.send_message',          'slack', 'send_message',          'write', 'Post a message to a Slack channel as the FinAIance bot.',                                'approval', 50),
-  ('slack.upload_file',           'slack', 'upload_file',           'write', 'Upload a file into a Slack channel the bot is in.',                                      'approval', 60),
+  ('slack.send_message',          'slack', 'send_message',          'write', 'Post a message to a Slack channel or DM as the FinAIance bot.',                          'approval', 50),
+  ('slack.open_conversation',     'slack', 'open_conversation',     'read',  'Find or open a direct-message channel with one or more users (conversations.open).',      'auto',     45),
+  ('slack.upload_file',           'slack', 'upload_file',           'write', 'Upload a file into a Slack channel or DM the bot can access.',                           'approval', 60),
 
   ('quickbooks.get_company_info',       'quickbooks', 'get_company_info',       'read', 'Fetch the connected QuickBooks company profile (name, legal name, address, currency).',                       'auto', 10),
   ('quickbooks.list_accounts',          'quickbooks', 'list_accounts',          'read', 'List the QuickBooks chart of accounts.',                                                                         'auto', 20),
