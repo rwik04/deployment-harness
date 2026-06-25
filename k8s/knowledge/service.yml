@@ -1,11 +1,12 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: enterprise-retreival-service
-  namespace: enterprise-retreival
+  name: knowledge-service
+  namespace: knowledge
 spec:
   selector:
-    app: enterprise-retreival
+    app: knowledge
+    component: api
   ports:
     - protocol: TCP
       port: 8002

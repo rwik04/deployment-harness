@@ -5,6 +5,7 @@ resources:
   - agent-ui/
   - clickhouse/
   - infisical/
+  - memgraph/
   - neo4j/
   - qdrant/
   - redis/
@@ -14,7 +15,8 @@ resources:
   - dash/
   - deep-research/
   - querier/
-  - enterprise-retreival/
+  - knowledge/
+  - temporal/
   - meridian/
   - modeler/
   - models/

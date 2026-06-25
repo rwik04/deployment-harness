@@ -56,6 +56,10 @@ spec:
             # claim_due_tasks RPC (FOR UPDATE SKIP LOCKED) makes that safe.
             - name: TASK_SCHEDULER_ENABLED
               value: "true"
+            - name: KNOWLEDGE_SERVICE_URL
+              value: "http://knowledge-service.knowledge:8002"
+            - name: ENTERPRISE_RETREIVAL_ENABLED
+              value: "false"
           volumeMounts:
             - name: backend-data
               mountPath: /data
@@ -107,4 +111,3 @@ spec:
       volumes:
         - name: backend-data
           emptyDir: {}
-

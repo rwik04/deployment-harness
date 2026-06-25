@@ -1,0 +1,126 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: knowledge-api
+  namespace: knowledge
+  labels:
+    app: knowledge
+    component: api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: knowledge
+      component: api
+  template:
+    metadata:
+      labels:
+        app: knowledge
+        component: api
+    spec:
+      containers:
+        - name: knowledge-api
+          image: knowledge:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8002
+              name: http
+          envFrom:
+            - secretRef:
+                name: knowledge-secrets
+          env:
+            - name: KNOWLEDGE_REPOSITORY
+              value: "postgres"
+            - name: KNOWLEDGE_PROCESSING_MODE
+              value: "temporal"
+            - name: TEMPORAL_ADDRESS
+              value: "temporal-frontend.temporal:7233"
+            - name: TEMPORAL_TASK_QUEUE
+              value: "knowledge"
+            - name: QDRANT_URL
+              value: "http://qdrant-service.qdrant:6333"
+            - name: MEMGRAPH_URI
+              value: "bolt://memgraph-service.memgraph:7687"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          resources:
+            requests:
+              cpu: 250m
+              memory: 768Mi
+            limits:
+              cpu: "2"
+              memory: 3Gi
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8002
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8002
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8002
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+---
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: knowledge-worker
+  namespace: knowledge
+  labels:
+    app: knowledge
+    component: worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: knowledge
+      component: worker
+  template:
+    metadata:
+      labels:
+        app: knowledge
+        component: worker
+    spec:
+      containers:
+        - name: knowledge-worker
+          image: knowledge:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "knowledge.worker"]
+          envFrom:
+            - secretRef:
+                name: knowledge-secrets
+          env:
+            - name: KNOWLEDGE_REPOSITORY
+              value: "postgres"
+            - name: KNOWLEDGE_PROCESSING_MODE
+              value: "temporal"
+            - name: TEMPORAL_ADDRESS
+              value: "temporal-frontend.temporal:7233"
+            - name: TEMPORAL_TASK_QUEUE
+              value: "knowledge"
+            - name: QDRANT_URL
+              value: "http://qdrant-service.qdrant:6333"
+            - name: MEMGRAPH_URI
+              value: "bolt://memgraph-service.memgraph:7687"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          resources:
+            requests:
+              cpu: 250m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 4Gi
