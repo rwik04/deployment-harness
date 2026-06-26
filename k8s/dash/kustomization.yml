@@ -11,4 +11,4 @@ resources:
 images:
 - name: dash-service
   newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/dash-service
-  newTag: debug-filters-202606260048
+  newTag: debug-filters-202606260202
