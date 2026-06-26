@@ -73,13 +73,13 @@ spec:
               # langchain_core at module scope, which is ~500-800 MB of
               # resident heap before serving a request. Burst headroom
               # for in-flight LLM responses pushes it past 1.5Gi.
-              memory: 1Gi
+              memory: 2Gi
             limits:
               cpu: 500m
               # Up from 1.5Gi. OOMKills produced "connection reset by peer"
               # on the readiness probe — the kernel SIGKILL'd the process
               # mid-response.
-              memory: 2.5Gi
+              memory: 3.5Gi
           # Generous slack ONLY for the very first time the container comes
           # up — covers cold-start importing the world without forcing the
           # liveness probe to be lax once the app is actually running.
