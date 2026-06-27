@@ -14,6 +14,7 @@ create table if not exists public.token_usage_events (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   session_id text not null,
+  chat_id text,
   model text,
   provider text,
   surface text,
@@ -39,6 +40,7 @@ create index if not exists token_usage_events_session_idx
 create table if not exists public.token_usage_sessions (
   session_id text primary key,
   user_id uuid not null references auth.users(id) on delete cascade,
+  chat_id text,
   input_tokens bigint not null default 0,
   output_tokens bigint not null default 0,
   total_tokens bigint not null default 0,
@@ -60,6 +62,21 @@ create table if not exists public.token_usage_daily (
   primary key (user_id, day_key)
 );
 
+-- per-chat columns + indexes (existing DBs: create-if-not-exists above won't
+-- alter an existing table, so add explicitly)
+alter table public.token_usage_events   add column if not exists chat_id text;
+alter table public.token_usage_sessions add column if not exists chat_id text;
+create index if not exists token_usage_sessions_user_chat_idx
+  on public.token_usage_sessions (user_id, chat_id);
+create index if not exists token_usage_events_chat_idx
+  on public.token_usage_events (chat_id);
+
+-- replace the RPC: drop the exact 13-arg signature before recreating (a 14-arg
+-- create-or-replace would leave a stale 13-arg overload → PostgREST ambiguity)
+drop function if exists public.record_token_usage(
+  uuid, text, text, text, text, integer, integer, integer, integer, integer, integer, text, date
+);
+
 create or replace function public.record_token_usage(
   p_user_id uuid,
   p_session_id text,
@@ -73,7 +90,8 @@ create or replace function public.record_token_usage(
   p_cache_write integer,
   p_reasoning integer,
   p_request_id text,
-  p_day_key date
+  p_day_key date,
+  p_chat_id text default null
 ) returns public.token_usage_sessions
 language plpgsql
 security definer
@@ -85,21 +103,21 @@ declare
 begin
   if p_request_id is null then
     insert into public.token_usage_events(
-      user_id, session_id, model, provider, surface,
+      user_id, session_id, chat_id, model, provider, surface,
       input_tokens, output_tokens, total_tokens,
       cache_read_tokens, cache_write_tokens, reasoning_tokens,
       request_id, day_key)
-    values (p_user_id, p_session_id, p_model, p_provider, p_surface,
+    values (p_user_id, p_session_id, p_chat_id, p_model, p_provider, p_surface,
       p_input, p_output, p_total, p_cache_read, p_cache_write, p_reasoning,
       null, p_day_key);
     v_rowcount := 1;
   else
     insert into public.token_usage_events(
-      user_id, session_id, model, provider, surface,
+      user_id, session_id, chat_id, model, provider, surface,
       input_tokens, output_tokens, total_tokens,
       cache_read_tokens, cache_write_tokens, reasoning_tokens,
       request_id, day_key)
-    values (p_user_id, p_session_id, p_model, p_provider, p_surface,
+    values (p_user_id, p_session_id, p_chat_id, p_model, p_provider, p_surface,
       p_input, p_output, p_total, p_cache_read, p_cache_write, p_reasoning,
       p_request_id, p_day_key)
     on conflict (session_id, request_id) where request_id is not null do nothing;
@@ -114,11 +132,12 @@ begin
   end if;
 
   insert into public.token_usage_sessions(
-    session_id, user_id, input_tokens, output_tokens, total_tokens,
+    session_id, user_id, chat_id, input_tokens, output_tokens, total_tokens,
     cache_read_tokens, cache_write_tokens, reasoning_tokens, last_input_tokens, model, updated_at)
-  values (p_session_id, p_user_id, p_input, p_output, p_total,
+  values (p_session_id, p_user_id, p_chat_id, p_input, p_output, p_total,
     p_cache_read, p_cache_write, p_reasoning, p_input, p_model, now())
   on conflict (session_id) do update set
+    chat_id           = coalesce(excluded.chat_id, public.token_usage_sessions.chat_id),
     input_tokens      = public.token_usage_sessions.input_tokens + excluded.input_tokens,
     output_tokens     = public.token_usage_sessions.output_tokens + excluded.output_tokens,
     total_tokens      = public.token_usage_sessions.total_tokens + excluded.total_tokens,
@@ -159,5 +178,5 @@ create policy token_usage_daily_select_own on public.token_usage_daily
   for select using (user_id = public.get_user_id());
 
 grant execute on function public.record_token_usage(
-  uuid, text, text, text, text, integer, integer, integer, integer, integer, integer, text, date
+  uuid, text, text, text, text, integer, integer, integer, integer, integer, integer, text, date, text
 ) to authenticated, service_role;
