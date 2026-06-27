@@ -229,7 +229,7 @@ begin
     set_connector_prefs.feature_enabled,
     coalesce(set_connector_prefs.permissions, '{}'::jsonb)
   )
-  on conflict (user_id, provider)
+  on conflict on constraint connector_prefs_user_provider_unique
   do update set
     feature_enabled = excluded.feature_enabled,
     permissions = excluded.permissions,
