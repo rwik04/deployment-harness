@@ -15,6 +15,7 @@ create table if not exists public.token_usage_events (
   user_id uuid not null references auth.users(id) on delete cascade,
   session_id text not null,
   chat_id text,
+  activity_id text,
   model text,
   provider text,
   surface text,
@@ -71,10 +72,18 @@ create index if not exists token_usage_sessions_user_chat_idx
 create index if not exists token_usage_events_chat_idx
   on public.token_usage_events (chat_id);
 
--- replace the RPC: drop the exact 13-arg signature before recreating (a 14-arg
--- create-or-replace would leave a stale 13-arg overload → PostgREST ambiguity)
+-- per-activity column + index
+alter table public.token_usage_events add column if not exists activity_id text;
+create index if not exists token_usage_events_chat_activity_idx
+  on public.token_usage_events (chat_id, activity_id);
+
+-- replace the RPC: drop prior signatures (13-arg, 14-arg) before recreating so
+-- no stale overload remains → PostgREST named-param ambiguity
 drop function if exists public.record_token_usage(
   uuid, text, text, text, text, integer, integer, integer, integer, integer, integer, text, date
+);
+drop function if exists public.record_token_usage(
+  uuid, text, text, text, text, integer, integer, integer, integer, integer, integer, text, date, text
 );
 
 create or replace function public.record_token_usage(
@@ -91,7 +100,8 @@ create or replace function public.record_token_usage(
   p_reasoning integer,
   p_request_id text,
   p_day_key date,
-  p_chat_id text default null
+  p_chat_id text default null,
+  p_activity_id text default null
 ) returns public.token_usage_sessions
 language plpgsql
 security definer
@@ -103,21 +113,21 @@ declare
 begin
   if p_request_id is null then
     insert into public.token_usage_events(
-      user_id, session_id, chat_id, model, provider, surface,
+      user_id, session_id, chat_id, activity_id, model, provider, surface,
       input_tokens, output_tokens, total_tokens,
       cache_read_tokens, cache_write_tokens, reasoning_tokens,
       request_id, day_key)
-    values (p_user_id, p_session_id, p_chat_id, p_model, p_provider, p_surface,
+    values (p_user_id, p_session_id, p_chat_id, p_activity_id, p_model, p_provider, p_surface,
       p_input, p_output, p_total, p_cache_read, p_cache_write, p_reasoning,
       null, p_day_key);
     v_rowcount := 1;
   else
     insert into public.token_usage_events(
-      user_id, session_id, chat_id, model, provider, surface,
+      user_id, session_id, chat_id, activity_id, model, provider, surface,
       input_tokens, output_tokens, total_tokens,
       cache_read_tokens, cache_write_tokens, reasoning_tokens,
       request_id, day_key)
-    values (p_user_id, p_session_id, p_chat_id, p_model, p_provider, p_surface,
+    values (p_user_id, p_session_id, p_chat_id, p_activity_id, p_model, p_provider, p_surface,
       p_input, p_output, p_total, p_cache_read, p_cache_write, p_reasoning,
       p_request_id, p_day_key)
     on conflict (session_id, request_id) where request_id is not null do nothing;
@@ -178,5 +188,5 @@ create policy token_usage_daily_select_own on public.token_usage_daily
   for select using (user_id = public.get_user_id());
 
 grant execute on function public.record_token_usage(
-  uuid, text, text, text, text, integer, integer, integer, integer, integer, integer, text, date, text
+  uuid, text, text, text, text, integer, integer, integer, integer, integer, integer, text, date, text, text
 ) to authenticated, service_role;
