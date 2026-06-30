@@ -32,9 +32,14 @@ begin
     where typname = 'oauth_provider_type'
       and typnamespace = 'public'::regnamespace
   ) then
-    create type public.oauth_provider_type as enum ('google', 'slack', 'microsoft', 'quickbooks');
+    create type public.oauth_provider_type as enum ('google', 'slack', 'microsoft', 'quickbooks', 'tally');
   end if;
 end $$;
+
+-- Idempotently add 'tally' for databases whose enum predates the Tally connector.
+-- (Tally is not OAuth, but reuses this connector-session store; the type name is
+-- historical.)
+ALTER TYPE public.oauth_provider_type ADD VALUE IF NOT EXISTS 'tally';
 
 -- Mapping table linking (user, provider) to an encrypted session payload in
 -- vault.secrets. Parallel to public.api_secrets.
