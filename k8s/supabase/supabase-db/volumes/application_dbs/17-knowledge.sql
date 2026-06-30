@@ -75,11 +75,33 @@ CREATE TABLE IF NOT EXISTS public.memory_events (
     thread_id UUID,
     event_type TEXT NOT NULL,
     source_type TEXT NOT NULL DEFAULT 'platform',
+    memory_kind TEXT NOT NULL DEFAULT 'episodic',
+    write_mode TEXT NOT NULL DEFAULT 'end_of_turn',
+    importance INTEGER NOT NULL DEFAULT 3 CHECK (importance >= 0 AND importance <= 10),
+    dedupe_key TEXT,
+    valid_at TIMESTAMPTZ,
+    expires_at TIMESTAMPTZ,
+    status TEXT NOT NULL DEFAULT 'active',
     content TEXT NOT NULL DEFAULT '',
     source_refs JSONB NOT NULL DEFAULT '[]'::jsonb,
     metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.memory_events
+    ADD COLUMN IF NOT EXISTS memory_kind TEXT NOT NULL DEFAULT 'episodic';
+ALTER TABLE public.memory_events
+    ADD COLUMN IF NOT EXISTS write_mode TEXT NOT NULL DEFAULT 'end_of_turn';
+ALTER TABLE public.memory_events
+    ADD COLUMN IF NOT EXISTS importance INTEGER NOT NULL DEFAULT 3;
+ALTER TABLE public.memory_events
+    ADD COLUMN IF NOT EXISTS dedupe_key TEXT;
+ALTER TABLE public.memory_events
+    ADD COLUMN IF NOT EXISTS valid_at TIMESTAMPTZ;
+ALTER TABLE public.memory_events
+    ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
+ALTER TABLE public.memory_events
+    ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active';
 
 CREATE INDEX IF NOT EXISTS idx_memory_events_user_created
     ON public.memory_events(user_id, created_at DESC);
@@ -87,6 +109,11 @@ CREATE INDEX IF NOT EXISTS idx_memory_events_project_thread
     ON public.memory_events(user_id, project_id, thread_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_memory_events_type
     ON public.memory_events(user_id, event_type, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_memory_events_kind
+    ON public.memory_events(user_id, memory_kind, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_memory_events_dedupe_key
+    ON public.memory_events(user_id, dedupe_key)
+    WHERE dedupe_key IS NOT NULL;
 
 DROP TRIGGER IF EXISTS memory_sources_updated_at ON public.memory_sources;
 CREATE TRIGGER memory_sources_updated_at
