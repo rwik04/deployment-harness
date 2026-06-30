@@ -48,11 +48,26 @@ spec:
               name: http
           env:
             # --- Secrets (Infisical via External Secrets) ---
-            - name: SUPABASE_DB_URL
+            - name: POSTGRES_HOST
               valueFrom:
                 secretKeyRef:
                   name: knowledge-secrets
-                  key: SUPABASE_DB_URL
+                  key: POSTGRES_HOST
+            - name: POSTGRES_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: knowledge-secrets
+                  key: POSTGRES_PORT
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: knowledge-secrets
+                  key: POSTGRES_DB
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: knowledge-secrets
+                  key: POSTGRES_PASSWORD
             - name: INTERNAL_API_KEY
               valueFrom:
                 secretKeyRef:
@@ -83,17 +98,9 @@ spec:
                 secretKeyRef:
                   name: knowledge-secrets
                   key: QDRANT_API_KEY
-            - name: OPENAI_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: knowledge-secrets
-                  key: OPENAI_API_KEY
-            - name: ANTHROPIC_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: knowledge-secrets
-                  key: ANTHROPIC_API_KEY
             # --- Non-secret runtime config ---
+            - name: POSTGRES_USER
+              value: "postgres"
             - name: KNOWLEDGE_REPOSITORY
               value: "supabase"
             - name: KNOWLEDGE_PROCESSING_MODE
