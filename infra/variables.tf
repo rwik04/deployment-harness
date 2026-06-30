@@ -15,6 +15,7 @@ variable "services" {
     "sandbox-executor",
     "modeler-service",
     "enterprise-retreival",
+    "knowledge",
     "workspace",
     "toolbox-api-gateway",
     "toolbox-data-loader",
