@@ -407,6 +407,102 @@ create policy "Users can delete own file ingestions, service_role deletes all"
   );
 
 -- ============================================================================
+-- TEMPLATES SECTION
+-- ============================================================================
+
+-- User-managed reusable templates for documents, spreadsheets, and presentations.
+-- The original uploaded file and generated template file both live in user_files;
+-- this table stores the structured field/schema contract Meridian can use.
+create table if not exists public.templates (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users(id) on delete cascade not null,
+  name text not null,
+  description text,
+  kind text not null,
+  status text not null default 'processing',
+  source_file_id uuid references public.user_files(id) on delete set null,
+  template_file_id uuid references public.user_files(id) on delete set null,
+  source_ingestion_id uuid,
+  source_hash text,
+  template_schema jsonb not null default '{}'::jsonb,
+  fields jsonb not null default '[]'::jsonb,
+  preview_markdown text,
+  metadata jsonb not null default '{}'::jsonb,
+  error text,
+  created_at timestamp with time zone default now() not null,
+  updated_at timestamp with time zone default now() not null,
+
+  constraint templates_name_length check (char_length(name) > 0 and char_length(name) <= 255),
+  constraint templates_kind_check check (kind in ('document', 'spreadsheet', 'presentation')),
+  constraint templates_status_check check (status in ('processing', 'completed', 'failed')),
+  constraint templates_schema_object check (jsonb_typeof(template_schema) = 'object'),
+  constraint templates_fields_array check (jsonb_typeof(fields) = 'array'),
+  constraint templates_metadata_object check (jsonb_typeof(metadata) = 'object')
+);
+
+create index if not exists templates_user_updated_idx on public.templates(user_id, updated_at desc);
+create index if not exists templates_user_kind_idx on public.templates(user_id, kind, updated_at desc);
+create index if not exists templates_source_file_idx on public.templates(source_file_id);
+create index if not exists templates_template_file_idx on public.templates(template_file_id);
+
+create or replace function public.handle_template_update_timestamp()
+returns trigger
+security definer
+set search_path = ''
+language plpgsql
+as $$
+begin
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists on_template_updated_timestamp on public.templates;
+create trigger on_template_updated_timestamp
+  before update on public.templates
+  for each row
+  execute function public.handle_template_update_timestamp();
+
+alter table public.templates enable row level security;
+
+drop policy if exists "Users can view own templates, service_role views all" on public.templates;
+drop policy if exists "Users can insert own templates, service_role inserts all" on public.templates;
+drop policy if exists "Users can update own templates, service_role updates all" on public.templates;
+drop policy if exists "Users can delete own templates, service_role deletes all" on public.templates;
+
+create policy "Users can view own templates, service_role views all"
+  on public.templates for select
+  using (
+    (select public.get_user_id()) = user_id
+    OR (select public.get_user_role()) = 'service_role'
+  );
+
+create policy "Users can insert own templates, service_role inserts all"
+  on public.templates for insert
+  with check (
+    (select public.get_user_id()) = user_id
+    OR (select public.get_user_role()) = 'service_role'
+  );
+
+create policy "Users can update own templates, service_role updates all"
+  on public.templates for update
+  using (
+    (select public.get_user_id()) = user_id
+    OR (select public.get_user_role()) = 'service_role'
+  )
+  with check (
+    (select public.get_user_id()) = user_id
+    OR (select public.get_user_role()) = 'service_role'
+  );
+
+create policy "Users can delete own templates, service_role deletes all"
+  on public.templates for delete
+  using (
+    (select public.get_user_id()) = user_id
+    OR (select public.get_user_role()) = 'service_role'
+  );
+
+-- ============================================================================
 -- STORAGE SECTION
 -- ============================================================================
 

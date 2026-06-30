@@ -406,6 +406,12 @@ spec:
           mountPath: /docker-entrypoint-initdb.d/migrations/99-16-tasks.sql
           subPath: 16-tasks.sql
         - name: app-schemas-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-17-token_usage.sql
+          subPath: 17-token_usage.sql
+        - name: app-schemas-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-18-connectors.sql
+          subPath: 18-connectors.sql
+        - name: app-schemas-vol
           mountPath: /docker-entrypoint-initdb.d/migrations/99-99-pgrst-reload.sql
           subPath: 99-pgrst_reload.sql
 

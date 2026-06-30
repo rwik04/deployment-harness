@@ -6,7 +6,6 @@ metadata:
 spec:
   selector:
     app: knowledge
-    component: api
   ports:
     - protocol: TCP
       port: 8002

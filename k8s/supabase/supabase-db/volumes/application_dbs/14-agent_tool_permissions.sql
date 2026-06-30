@@ -175,7 +175,8 @@ INSERT INTO public.agent_tool_connectors (id, name, caption, icon, sort_order) V
   ('contacts',           'Microsoft Contacts', 'Read and create contacts.',          'users-round',    60),
   ('teams',              'Microsoft Teams',  'Read personal chats, send messages.',  'users',          70),
   ('slack',              'Slack',            'Read channels, post messages.',        'message-square', 80),
-  ('quickbooks',         'QuickBooks',       'Read company books and reports.',      'file-spreadsheet', 90)
+  ('quickbooks',         'QuickBooks',       'Read company books and reports.',      'file-spreadsheet', 90),
+  ('tally',              'Tally',            'Read ledgers & reports; create ledgers.', 'book-open',    100)
 ON CONFLICT (id) DO UPDATE SET
   name       = EXCLUDED.name,
   caption    = EXCLUDED.caption,
@@ -240,15 +241,26 @@ INSERT INTO public.agent_tools (id, connector_id, name, category, description, d
   ('slack.list_channel_messages', 'slack', 'list_channel_messages', 'read',  'Read past messages in a public Slack channel (requires channels:history).',              'auto',     20),
   ('slack.list_users',            'slack', 'list_users',            'read',  'List members of the Slack workspace.',                                                   'auto',     30),
   ('slack.get_user',              'slack', 'get_user',              'read',  'Fetch a Slack user''s profile (including email when users:read.email was granted).',     'auto',     40),
-  ('slack.send_message',          'slack', 'send_message',          'write', 'Post a message to a Slack channel as the FinAIance bot.',                                'approval', 50),
-  ('slack.upload_file',           'slack', 'upload_file',           'write', 'Upload a file into a Slack channel the bot is in.',                                      'approval', 60),
+  ('slack.send_message',          'slack', 'send_message',          'write', 'Post a message to a Slack channel or DM as the FinAIance bot.',                          'approval', 50),
+  ('slack.open_conversation',     'slack', 'open_conversation',     'read',  'Find or open a direct-message channel with one or more users (conversations.open).',      'auto',     45),
+  ('slack.upload_file',           'slack', 'upload_file',           'write', 'Upload a file into a Slack channel or DM the bot can access.',                           'approval', 60),
 
   ('quickbooks.get_company_info',       'quickbooks', 'get_company_info',       'read', 'Fetch the connected QuickBooks company profile (name, legal name, address, currency).',                       'auto', 10),
   ('quickbooks.list_accounts',          'quickbooks', 'list_accounts',          'read', 'List the QuickBooks chart of accounts.',                                                                         'auto', 20),
   ('quickbooks.list_customers',         'quickbooks', 'list_customers',         'read', 'List customers from the connected QuickBooks company.',                                                          'auto', 30),
   ('quickbooks.list_invoices',          'quickbooks', 'list_invoices',          'read', 'List QuickBooks invoices, optionally filtered by date range or customer.',                                       'auto', 40),
   ('quickbooks.get_profit_and_loss',    'quickbooks', 'get_profit_and_loss',    'read', 'Fetch the Profit & Loss report for the connected QuickBooks company.',                                           'auto', 50),
-  ('quickbooks.get_charge',             'quickbooks', 'get_charge',             'read', 'Retrieve a QuickBooks Payments charge by id (requires the com.intuit.quickbooks.payment scope at connect time).', 'auto', 60)
+  ('quickbooks.get_charge',             'quickbooks', 'get_charge',             'read', 'Retrieve a QuickBooks Payments charge by id (requires the com.intuit.quickbooks.payment scope at connect time).', 'auto', 60),
+
+  ('tally.list_companies',           'tally', 'list_companies',           'read',  'List the companies available on the connected Tally gateway.',                          'auto',     10),
+  ('tally.list_ledgers',             'tally', 'list_ledgers',             'read',  'List the Tally chart of accounts (ledgers with their group and balances).',             'auto',     20),
+  ('tally.get_trial_balance',        'tally', 'get_trial_balance',        'read',  'Fetch the Tally trial balance (ledger-wise opening and closing balances).',             'auto',     30),
+  ('tally.get_profit_and_loss',      'tally', 'get_profit_and_loss',      'read',  'Fetch the Tally Profit & Loss statement for a period.',                                 'auto',     40),
+  ('tally.get_balance_sheet',        'tally', 'get_balance_sheet',        'read',  'Fetch the Tally Balance Sheet as of a date.',                                           'auto',     50),
+  ('tally.list_vouchers',            'tally', 'list_vouchers',            'read',  'List Tally vouchers (the day book) within a date range.',                               'auto',     60),
+  ('tally.get_stock_summary',        'tally', 'get_stock_summary',        'read',  'Fetch the Tally stock summary (inventory items with closing quantity and value).',      'auto',     70),
+  ('tally.list_bills_outstanding',   'tally', 'list_bills_outstanding',   'read',  'List outstanding receivable or payable bills as of a date.',                            'auto',     80),
+  ('tally.create_or_update_ledger',  'tally', 'create_or_update_ledger',  'write', 'Create or alter Tally ledger masters (writes to the books).',                           'approval', 90)
 ON CONFLICT (id) DO UPDATE SET
   connector_id       = EXCLUDED.connector_id,
   name               = EXCLUDED.name,

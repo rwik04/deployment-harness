@@ -1,124 +1,107 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: knowledge-api
+  name: knowledge
   namespace: knowledge
   labels:
     app: knowledge
-    component: api
 spec:
-  replicas: 1
   selector:
     matchLabels:
       app: knowledge
-      component: api
   template:
     metadata:
       labels:
         app: knowledge
-        component: api
     spec:
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: knowledge
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: capacity-type
+                    operator: In
+                    values:
+                      - spot
+            - weight: 50
+              preference:
+                matchExpressions:
+                  - key: capacity-type
+                    operator: In
+                    values:
+                      - on-demand
       containers:
-        - name: knowledge-api
-          image: knowledge:latest
+        - name: knowledge
+          image: knowledge:1.0.0
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8002
               name: http
-          envFrom:
-            - secretRef:
-                name: knowledge-secrets
           env:
+            # --- Secrets (Infisical via External Secrets) ---
+            - name: SUPABASE_DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: knowledge-secrets
+                  key: SUPABASE_DB_URL
+            - name: INTERNAL_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: knowledge-secrets
+                  key: INTERNAL_API_KEY
+            - name: NEO4J_URI
+              valueFrom:
+                secretKeyRef:
+                  name: knowledge-secrets
+                  key: NEO4J_URI
+            - name: NEO4J_USER
+              valueFrom:
+                secretKeyRef:
+                  name: knowledge-secrets
+                  key: NEO4J_USER
+            - name: NEO4J_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: knowledge-secrets
+                  key: NEO4J_PASSWORD
+            - name: QDRANT_URL
+              valueFrom:
+                secretKeyRef:
+                  name: knowledge-secrets
+                  key: QDRANT_URL
+            - name: QDRANT_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: knowledge-secrets
+                  key: QDRANT_API_KEY
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: knowledge-secrets
+                  key: OPENAI_API_KEY
+            - name: ANTHROPIC_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: knowledge-secrets
+                  key: ANTHROPIC_API_KEY
+            # --- Non-secret runtime config ---
             - name: KNOWLEDGE_REPOSITORY
               value: "supabase"
-            - name: SUPABASE_DB_URL
-              value: "postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_HOST):$(POSTGRES_PORT)/$(POSTGRES_DB)"
             - name: KNOWLEDGE_PROCESSING_MODE
-              value: "temporal"
-            - name: TEMPORAL_ADDRESS
-              value: "temporal-frontend.temporal:7233"
-            - name: TEMPORAL_TASK_QUEUE
-              value: "knowledge"
-            - name: QDRANT_URL
-              value: "http://qdrant-service.qdrant:6333"
-            - name: MEMGRAPH_URI
-              value: "bolt://memgraph-service.memgraph:7687"
-            - name: PYTHONUNBUFFERED
-              value: "1"
-          resources:
-            requests:
-              cpu: 250m
-              memory: 768Mi
-            limits:
-              cpu: "2"
-              memory: 3Gi
-          startupProbe:
-            httpGet:
-              path: /health
-              port: 8002
-            periodSeconds: 5
-            timeoutSeconds: 5
-            failureThreshold: 30
-          livenessProbe:
-            httpGet:
-              path: /health
-              port: 8002
-            periodSeconds: 15
-            timeoutSeconds: 5
-            failureThreshold: 3
-          readinessProbe:
-            httpGet:
-              path: /health
-              port: 8002
-            periodSeconds: 10
-            timeoutSeconds: 5
-            failureThreshold: 3
-
----
-
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: knowledge-worker
-  namespace: knowledge
-  labels:
-    app: knowledge
-    component: worker
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: knowledge
-      component: worker
-  template:
-    metadata:
-      labels:
-        app: knowledge
-        component: worker
-    spec:
-      containers:
-        - name: knowledge-worker
-          image: knowledge:latest
-          imagePullPolicy: IfNotPresent
-          command: ["python", "-m", "knowledge.worker"]
-          envFrom:
-            - secretRef:
-                name: knowledge-secrets
-          env:
-            - name: KNOWLEDGE_REPOSITORY
-              value: "supabase"
-            - name: SUPABASE_DB_URL
-              value: "postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_HOST):$(POSTGRES_PORT)/$(POSTGRES_DB)"
-            - name: KNOWLEDGE_PROCESSING_MODE
-              value: "temporal"
-            - name: TEMPORAL_ADDRESS
-              value: "temporal-frontend.temporal:7233"
-            - name: TEMPORAL_TASK_QUEUE
-              value: "knowledge"
-            - name: QDRANT_URL
-              value: "http://qdrant-service.qdrant:6333"
-            - name: MEMGRAPH_URI
-              value: "bolt://memgraph-service.memgraph:7687"
+              value: "background"
+            - name: KNOWLEDGE_EMBEDDING_DIMENSION
+              value: "384"
+            - name: QDRANT_COLLECTION
+              value: "finaiance_memory"
             - name: PYTHONUNBUFFERED
               value: "1"
           resources:
@@ -127,4 +110,26 @@ spec:
               memory: 1Gi
             limits:
               cpu: "2"
-              memory: 4Gi
+              memory: 3Gi
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8002
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8002
+            periodSeconds: 20
+            timeoutSeconds: 10
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8002
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3

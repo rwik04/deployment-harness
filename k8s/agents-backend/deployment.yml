@@ -60,6 +60,13 @@ spec:
               value: "http://knowledge-service.knowledge.svc.cluster.local:8002"
             - name: ENTERPRISE_RETREIVAL_ENABLED
               value: "false"
+            # JWT secret the scheduler signs minted user tokens with. Sourced
+            # from the supabase store (= GoTrue's JWT_SECRET) so it can't drift.
+            - name: SUPABASE_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: agents-backend-supabase-jwt
+                  key: SUPABASE_JWT_SECRET
           volumeMounts:
             - name: backend-data
               mountPath: /data
@@ -70,13 +77,13 @@ spec:
               # langchain_core at module scope, which is ~500-800 MB of
               # resident heap before serving a request. Burst headroom
               # for in-flight LLM responses pushes it past 1.5Gi.
-              memory: 1Gi
+              memory: 2Gi
             limits:
               cpu: 500m
               # Up from 1.5Gi. OOMKills produced "connection reset by peer"
               # on the readiness probe — the kernel SIGKILL'd the process
               # mid-response.
-              memory: 2.5Gi
+              memory: 3.5Gi
           # Generous slack ONLY for the very first time the container comes
           # up — covers cold-start importing the world without forcing the
           # liveness probe to be lax once the app is actually running.

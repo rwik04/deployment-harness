@@ -1,17 +1,18 @@
 sources:
-  # Snowflake source. All seven fields are required by genai-toolbox; in
-  # particular `role` MUST be set explicitly (upstream defaults to
-  # ACCOUNTADMIN if omitted). The service user is expected to hold only the
-  # FINAIANCE_READONLY role — see agents_backend/CONNECTORS.md for the SQL.
-  snowflake_3:
-    kind: snowflake
-    account: ${DB_3_ACCOUNT}
-    user: ${DB_3_USER}
-    password: ${DB_3_PASSWORD}
-    database: ${DB_3_DATABASE}
-    schema: ${DB_3_SCHEMA}
-    warehouse: ${DB_3_WAREHOUSE}
-    role: ${DB_3_ROLE}
+  # snowflake_3 is commented out because the Snowflake free trial ended
+  # (warehouses suspended → 390913/08004), which crash-looped the whole toolbox
+  # since genai-toolbox aborts startup if any one source fails to init. Re-enable
+  # this source together with its tools (execute_sql_3 / get_all_table_names_3 /
+  # get_table_schema_3) and snowflake_3_toolset once Snowflake billing is restored.
+  # snowflake_3:
+  #   kind: snowflake
+  #   account: ${DB_3_ACCOUNT}
+  #   user: ${DB_3_USER}
+  #   password: ${DB_3_PASSWORD}
+  #   database: ${DB_3_DATABASE}
+  #   schema: ${DB_3_SCHEMA}
+  #   warehouse: ${DB_3_WAREHOUSE}
+  #   role: ${DB_3_ROLE}
 
   # immutable=1 opens the SQLite file in read-only mode without creating
   # journal/WAL files alongside it — required because the toolbox UID can't
@@ -51,50 +52,52 @@ sources:
       sslmode: disable
 
 tools:
-  execute_sql_3:
-    kind: snowflake-execute-sql
-    source: snowflake_3
-    description: Execute a SQL query on Snowflake source snowflake_3
-
-  # NB: Snowflake folds unquoted identifiers to UPPERCASE. The metadata
-  # generator's parsers expect Postgres-style result shapes (lowercase
-  # column keys, '{a,b,c}' array literals). The double-quoted lowercase
-  # aliases below preserve the case, and LISTAGG with surrounding curly
-  # braces produces the same '{val1,val2}' string Postgres's array_agg
-  # serialises into via the toolbox layer.
-  get_all_table_names_3:
-    kind: snowflake-sql
-    source: snowflake_3
-    statement: |
-      SELECT '{' || LISTAGG(table_name, ',') WITHIN GROUP (ORDER BY table_name) || '}'
-               AS "table_names"
-        FROM INFORMATION_SCHEMA.TABLES
-       WHERE table_schema = CURRENT_SCHEMA()
-         AND table_type IN ('BASE TABLE', 'VIEW')
-    description: Get names of all tables and views in Snowflake database snowflake_3
-
-  get_table_schema_3:
-    kind: snowflake-sql
-    source: snowflake_3
-    statement: |
-      SELECT
-        table_name       AS "table_name",
-        column_name      AS "column_name",
-        data_type        AS "data_type",
-        column_default   AS "column_default",
-        is_nullable      AS "is_nullable"
-      FROM INFORMATION_SCHEMA.COLUMNS
-      WHERE table_schema = CURRENT_SCHEMA()
-        AND table_name IN (
-          SELECT VALUE::STRING
-            FROM TABLE(FLATTEN(INPUT => SPLIT(?, ',')))
-        )
-      ORDER BY table_name, ordinal_position
-    description: Get schema information for specified tables from Snowflake database snowflake_3
-    parameters:
-      - name: table_names
-        type: string
-        description: Comma-separated list of table names
+  # snowflake_3 tools — commented out while the Snowflake trial is suspended
+  # (see the snowflake_3 source above). Re-enable together with that source.
+  # execute_sql_3:
+  #   kind: snowflake-execute-sql
+  #   source: snowflake_3
+  #   description: Execute a SQL query on Snowflake source snowflake_3
+  #
+  # # NB: Snowflake folds unquoted identifiers to UPPERCASE. The metadata
+  # # generator's parsers expect Postgres-style result shapes (lowercase
+  # # column keys, '{a,b,c}' array literals). The double-quoted lowercase
+  # # aliases below preserve the case, and LISTAGG with surrounding curly
+  # # braces produces the same '{val1,val2}' string Postgres's array_agg
+  # # serialises into via the toolbox layer.
+  # get_all_table_names_3:
+  #   kind: snowflake-sql
+  #   source: snowflake_3
+  #   statement: |
+  #     SELECT '{' || LISTAGG(table_name, ',') WITHIN GROUP (ORDER BY table_name) || '}'
+  #              AS "table_names"
+  #       FROM INFORMATION_SCHEMA.TABLES
+  #      WHERE table_schema = CURRENT_SCHEMA()
+  #        AND table_type IN ('BASE TABLE', 'VIEW')
+  #   description: Get names of all tables and views in Snowflake database snowflake_3
+  #
+  # get_table_schema_3:
+  #   kind: snowflake-sql
+  #   source: snowflake_3
+  #   statement: |
+  #     SELECT
+  #       table_name       AS "table_name",
+  #       column_name      AS "column_name",
+  #       data_type        AS "data_type",
+  #       column_default   AS "column_default",
+  #       is_nullable      AS "is_nullable"
+  #     FROM INFORMATION_SCHEMA.COLUMNS
+  #     WHERE table_schema = CURRENT_SCHEMA()
+  #       AND table_name IN (
+  #         SELECT VALUE::STRING
+  #           FROM TABLE(FLATTEN(INPUT => SPLIT(?, ',')))
+  #       )
+  #     ORDER BY table_name, ordinal_position
+  #   description: Get schema information for specified tables from Snowflake database snowflake_3
+  #   parameters:
+  #     - name: table_names
+  #       type: string
+  #       description: Comma-separated list of table names
 
   execute_sql_4:
     kind: sqlite-execute-sql
@@ -339,10 +342,10 @@ tools:
         description: Comma-separated list of source database names
 
 toolsets:
-  snowflake_3_toolset:
-    - execute_sql_3
-    - get_all_table_names_3
-    - get_table_schema_3
+  # snowflake_3_toolset:
+  #   - execute_sql_3
+  #   - get_all_table_names_3
+  #   - get_table_schema_3
 
   cpg_db_4_toolset:
     - execute_sql_4

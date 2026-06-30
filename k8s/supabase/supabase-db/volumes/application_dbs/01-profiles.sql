@@ -14,11 +14,15 @@ create table profiles (
   avatar_url text,
   bio text,
   default_model text,
-  
+
+  -- Token-counter daily budget (see application_dbs/17-token_usage.sql)
+  daily_token_budget integer not null default 1000000,
+  budget_enforcement text not null default 'soft',
+
   -- Notification preferences (merged from user_settings)
   email_notifications_enabled boolean not null default true,
   push_notifications_enabled  boolean not null default true,
-  
+
   created_at timestamp with time zone default now(),
   updated_at timestamp with time zone default now(),
 
@@ -26,8 +30,10 @@ create table profiles (
 );
 
 -- Add validation constraints
-alter table profiles add constraint bio_length 
+alter table profiles add constraint bio_length
   check (bio is null or char_length(bio) <= 100);
+alter table profiles add constraint profiles_budget_enforcement_check
+  check (budget_enforcement in ('soft', 'hard'));
 
 -- Helper function to get user role (evaluated once, avoids re-evaluation per row)
 create or replace function public.get_user_role()
