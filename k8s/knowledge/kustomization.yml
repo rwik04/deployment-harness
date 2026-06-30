@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+- namespace.yml
+- secret-store.yml
+- deployment.yml
+- service.yml
+- hpa.yml
+
+images:
+- name: knowledge
+  newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/knowledge
+  newTag: sha-41311e0
