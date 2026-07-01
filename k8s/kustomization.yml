@@ -2,12 +2,13 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
-  - agent-ui/
+  - agents-ui/
   - clickhouse/
   - infisical/
   - neo4j/
   - qdrant/
   - typesense/
+  - memgraph/
   - redis/
   - smtp/
   - supabase/
@@ -16,7 +17,6 @@ resources:
   - deep-research/
   - querier/
   - knowledge/
-  - enterprise-retreival/
   - meridian/
   - modeler/
   - models/
