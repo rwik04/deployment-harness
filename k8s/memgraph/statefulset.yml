@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: memgraph
+  namespace: memgraph
+  labels:
+    app: memgraph
+spec:
+  serviceName: memgraph-service
+  replicas: 1
+  selector:
+    matchLabels:
+      app: memgraph
+  template:
+    metadata:
+      labels:
+        app: memgraph
+    spec:
+      containers:
+        - name: memgraph
+          image: memgraph/memgraph-mage:latest
+          imagePullPolicy: IfNotPresent
+          args:
+            - "--also-log-to-stderr"
+            - "--log-level=INFO"
+          ports:
+            - containerPort: 7687
+              name: bolt
+            - containerPort: 7444
+              name: http
+          volumeMounts:
+            - name: memgraph-data
+              mountPath: /var/lib/memgraph
+          resources:
+            requests:
+              cpu: 250m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 4Gi
+  volumeClaimTemplates:
+    - metadata:
+        name: memgraph-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 20Gi

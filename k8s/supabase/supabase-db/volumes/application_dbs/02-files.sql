@@ -120,6 +120,43 @@ create table if not exists public.file_editor_versions (
     unique (file_id, editor_version)
 );
 
+-- Canonical document ingestion derivatives for agent/RAG consumption.
+-- Originals stay in user_files; Markdown/JSON outputs are generated artifacts.
+create table if not exists public.file_ingestions (
+  id uuid default gen_random_uuid() primary key,
+  file_id uuid not null references public.user_files(id) on delete cascade,
+  user_id uuid references auth.users(id) on delete cascade not null,
+  parser text not null default 'docling',
+  parser_version text not null,
+  status text not null,
+  source_hash text not null,
+  source_file_name text not null,
+  source_file_type text,
+  source_file_size bigint,
+  content_hash text,
+  markdown_storage_path text,
+  json_storage_path text,
+  markdown_bytes bigint,
+  json_bytes bigint,
+  metadata jsonb not null default '{}'::jsonb,
+  error text,
+  created_at timestamp with time zone default now() not null,
+  updated_at timestamp with time zone default now() not null,
+
+  constraint file_ingestions_status_check
+    check (status in ('processing', 'completed', 'failed')),
+  constraint file_ingestions_metadata_object
+    check (jsonb_typeof(metadata) = 'object'),
+  constraint file_ingestions_source_file_size_positive
+    check (source_file_size is null or source_file_size >= 0),
+  constraint file_ingestions_markdown_bytes_positive
+    check (markdown_bytes is null or markdown_bytes >= 0),
+  constraint file_ingestions_json_bytes_positive
+    check (json_bytes is null or json_bytes >= 0),
+  constraint file_ingestions_source_unique
+    unique (user_id, file_id, source_hash, parser, parser_version)
+);
+
 -- Indexes for performance
 create index if not exists user_files_user_id_idx on public.user_files(user_id);
 create index if not exists user_files_file_type_idx on public.user_files(file_type);
@@ -131,6 +168,9 @@ create index if not exists file_editor_versions_user_id_idx on public.file_edito
 create index if not exists file_editor_versions_file_id_created_at_idx on public.file_editor_versions(file_id, created_at desc);
 create index if not exists file_editor_versions_editor_kind_idx on public.file_editor_versions(editor_kind);
 create index if not exists file_editor_versions_editor_version_idx on public.file_editor_versions(file_id, editor_version desc);
+create index if not exists file_ingestions_user_file_updated_idx on public.file_ingestions(user_id, file_id, updated_at desc);
+create index if not exists file_ingestions_source_hash_idx on public.file_ingestions(user_id, file_id, source_hash);
+create index if not exists file_ingestions_status_idx on public.file_ingestions(status);
 
 -- Function to update updated_at timestamp
 create or replace function public.handle_user_file_update_timestamp()
@@ -172,6 +212,18 @@ begin
 end;
 $$;
 
+create or replace function public.handle_file_ingestion_update_timestamp()
+returns trigger
+security definer
+set search_path = ''
+language plpgsql
+as $$
+begin
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
 -- Trigger to update timestamp on file update
 drop trigger if exists on_user_file_updated_timestamp on public.user_files;
 create trigger on_user_file_updated_timestamp
@@ -191,10 +243,17 @@ create trigger on_file_editor_version_updated_timestamp
   for each row
   execute function public.handle_file_editor_version_update_timestamp();
 
+drop trigger if exists on_file_ingestion_updated_timestamp on public.file_ingestions;
+create trigger on_file_ingestion_updated_timestamp
+  before update on public.file_ingestions
+  for each row
+  execute function public.handle_file_ingestion_update_timestamp();
+
 -- Enable Row Level Security
 alter table public.user_files enable row level security;
 alter table public.file_editor_states enable row level security;
 alter table public.file_editor_versions enable row level security;
+alter table public.file_ingestions enable row level security;
 
 
 -- Drop existing policies if they exist (for idempotency)
@@ -210,6 +269,10 @@ drop policy if exists "Users can view own editor versions, service_role views al
 drop policy if exists "Users can insert own editor versions, service_role inserts all" on public.file_editor_versions;
 drop policy if exists "Users can update own editor versions, service_role updates all" on public.file_editor_versions;
 drop policy if exists "Users can delete own editor versions, service_role deletes all" on public.file_editor_versions;
+drop policy if exists "Users can view own file ingestions, service_role views all" on public.file_ingestions;
+drop policy if exists "Users can insert own file ingestions, service_role inserts all" on public.file_ingestions;
+drop policy if exists "Users can update own file ingestions, service_role updates all" on public.file_ingestions;
+drop policy if exists "Users can delete own file ingestions, service_role deletes all" on public.file_ingestions;
 
 -- SELECT policy: Users can only see their own files
 create policy "Users can view own files, service_role views all"
@@ -306,6 +369,38 @@ create policy "Users can update own editor versions, service_role updates all"
 
 create policy "Users can delete own editor versions, service_role deletes all"
   on public.file_editor_versions for delete
+  using (
+    (select public.get_user_id()) = user_id
+    OR (select public.get_user_role()) = 'service_role'
+  );
+
+create policy "Users can view own file ingestions, service_role views all"
+  on public.file_ingestions for select
+  using (
+    (select public.get_user_id()) = user_id
+    OR (select public.get_user_role()) = 'service_role'
+  );
+
+create policy "Users can insert own file ingestions, service_role inserts all"
+  on public.file_ingestions for insert
+  with check (
+    (select public.get_user_id()) = user_id
+    OR (select public.get_user_role()) = 'service_role'
+  );
+
+create policy "Users can update own file ingestions, service_role updates all"
+  on public.file_ingestions for update
+  using (
+    (select public.get_user_id()) = user_id
+    OR (select public.get_user_role()) = 'service_role'
+  )
+  with check (
+    (select public.get_user_id()) = user_id
+    OR (select public.get_user_role()) = 'service_role'
+  );
+
+create policy "Users can delete own file ingestions, service_role deletes all"
+  on public.file_ingestions for delete
   using (
     (select public.get_user_id()) = user_id
     OR (select public.get_user_role()) = 'service_role'

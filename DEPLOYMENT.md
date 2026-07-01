@@ -18,7 +18,7 @@ The pipeline has two GitHub Actions jobs in the service repo (`build-and-push` t
 
 | Repo | Role |
 | --- | --- |
-| Service repos (`querier`, `Dash`, `Flash`, `agents_backend`, `agents_ui`, `modeler`, `sandbox`, `workspace`, `Forecastor-Agent`, `deep-research`, `enterprise_retreival`, `forecastor`, `toolbox`) | Source code + `Dockerfile` + `.github/workflows/aws-repository.yml`. Each push to `main` builds a Docker image and updates the GitOps manifest. |
+| Service repos (`querier`, `Dash`, `Flash`, `agents_backend`, `agents_ui`, `modeler`, `sandbox`, `workspace`, `Forecastor-Agent`, `deep-research`, `knowledge`, `forecastor`, `toolbox`) | Source code + `Dockerfile` + `.github/workflows/aws-repository.yml`. Each push to `main` builds a Docker image and updates the GitOps manifest. |
 | [`finaiance-iac`](https://github.com/FinAIance/finaiance-iac) | GitOps source of truth. Holds Terraform under [infra/](infra/) (provisions EKS, ECR, ArgoCD, ALB) and Kustomize manifests under [k8s/](k8s/). |
 | AWS ECR (`548772673111.dkr.ecr.us-east-1.amazonaws.com`) | Image registry. One repository per service, defined in [infra/ecr_repository.tf](infra/ecr_repository.tf) iterating over [infra/variables.tf](infra/variables.tf). |
 | AWS EKS (`finaiance-cluster`, `us-east-1`) | Kubernetes cluster, provisioned in [infra/eks.tf](infra/eks.tf). |
