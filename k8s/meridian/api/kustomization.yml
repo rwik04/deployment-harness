@@ -2,16 +2,16 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: meridian
 resources:
-- rbac.yml
-- pvc.yml
-- deployment.yml
-- service.yml
-- hpa.yml
+  - rbac.yml
+  - pvc.yml
+  - deployment.yml
+  - service.yml
+  - hpa.yml
 configMapGenerator:
-- literals:
-  - MASTER_WORKER_IMAGE=548772673111.dkr.ecr.us-east-1.amazonaws.com/meridian-worker:sha-c52d9d2
-  name: meridian-api-config
+  - literals:
+      - MASTER_WORKER_IMAGE=548772673111.dkr.ecr.us-east-1.amazonaws.com/meridian-worker:sha-a07fbb7
+    name: meridian-api-config
 images:
-- name: meridian-api
-  newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/meridian-api
-  newTag: sha-c52d9d2
+  - name: meridian-api
+    newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/meridian-api
+    newTag: sha-c52d9d2
