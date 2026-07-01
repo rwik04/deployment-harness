@@ -11,6 +11,8 @@ spec:
       app: knowledge
   template:
     metadata:
+      annotations:
+        rollout.finaiance.com/restarted-at: "2026-07-01T16:18:55Z"
       labels:
         app: knowledge
     spec:
