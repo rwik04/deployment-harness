@@ -49,10 +49,7 @@ spec:
           env:
             # --- Secrets (Infisical via External Secrets) ---
             - name: POSTGRES_HOST
-              valueFrom:
-                secretKeyRef:
-                  name: knowledge-secrets
-                  key: POSTGRES_HOST
+              value: "supabase-db.supabase.svc.cluster.local"
             - name: POSTGRES_PORT
               valueFrom:
                 secretKeyRef:
