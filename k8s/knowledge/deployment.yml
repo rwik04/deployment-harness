@@ -112,6 +112,8 @@ spec:
               value: "finaiance_memory"
             - name: KNOWLEDGE_ALLOW_SERVICE_PROVIDER_FALLBACK
               value: "false"
+            - name: TEMPLATE_LLM_FAILURE_MODE
+              value: "fallback"
             - name: PYTHONUNBUFFERED
               value: "1"
           resources:
