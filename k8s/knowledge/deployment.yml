@@ -94,6 +94,11 @@ spec:
                 secretKeyRef:
                   name: knowledge-secrets
                   key: QDRANT_API_KEY
+            - name: TYPESENSE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: knowledge-secrets
+                  key: TYPESENSE_API_KEY
             # --- Non-secret runtime config ---
             - name: POSTGRES_USER
               value: "postgres"
@@ -109,6 +114,10 @@ spec:
               value: "1536"
             - name: QDRANT_COLLECTION
               value: "finaiance_memory"
+            - name: TYPESENSE_URL
+              value: "http://typesense-service.typesense.svc.cluster.local:8108"
+            - name: TYPESENSE_COLLECTION
+              value: "platform_search"
             - name: KNOWLEDGE_ALLOW_SERVICE_PROVIDER_FALLBACK
               value: "false"
             - name: TEMPLATE_LLM_FAILURE_MODE
