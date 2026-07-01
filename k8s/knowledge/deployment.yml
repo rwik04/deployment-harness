@@ -71,10 +71,9 @@ spec:
                   name: knowledge-secrets
                   key: INTERNAL_API_KEY
             - name: NEO4J_URI
-              valueFrom:
-                secretKeyRef:
-                  name: knowledge-secrets
-                  key: NEO4J_URI
+              value: "bolt://neo4j-service.neo4j.svc.cluster.local:7687"
+            - name: NEO4J_ENCRYPTED
+              value: "false"
             - name: NEO4J_USERNAME
               valueFrom:
                 secretKeyRef:
