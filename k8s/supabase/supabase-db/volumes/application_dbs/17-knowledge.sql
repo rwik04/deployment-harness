@@ -271,42 +271,61 @@ CREATE TRIGGER retrieval_units_updated_at
 ALTER TABLE public.retrieval_units
     DROP CONSTRAINT IF EXISTS retrieval_units_outline_node_id_fkey;
 
-CREATE TABLE IF NOT EXISTS public.knowledge_templates (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-    name TEXT NOT NULL,
-    description TEXT,
-    kind knowledge_template_kind NOT NULL,
-    status knowledge_template_status NOT NULL DEFAULT 'processing',
-    source_file_id UUID,
-    template_file_id UUID,
-    source_ingestion_id UUID,
-    source_hash TEXT,
-    template_schema JSONB NOT NULL DEFAULT '{}'::jsonb,
-    fields JSONB NOT NULL DEFAULT '[]'::jsonb,
-    preview_markdown TEXT,
-    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
-    error TEXT,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    deleted_at TIMESTAMPTZ
-);
+-- `public.templates` is the canonical template registry for documents,
+-- spreadsheets, and presentations. It is created by 02-files.sql; Knowledge
+-- enriches it with soft-delete support and can point file ids at either
+-- user_files or memory_source_blobs while generated artifacts are still DB
+-- backed.
+ALTER TABLE public.templates
+    ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+ALTER TABLE public.templates
+    DROP CONSTRAINT IF EXISTS templates_source_file_id_fkey;
+ALTER TABLE public.templates
+    DROP CONSTRAINT IF EXISTS templates_template_file_id_fkey;
 
-CREATE INDEX IF NOT EXISTS idx_knowledge_templates_user_updated
-    ON public.knowledge_templates(user_id, updated_at DESC)
+CREATE INDEX IF NOT EXISTS idx_templates_user_updated_active
+    ON public.templates(user_id, updated_at DESC)
     WHERE deleted_at IS NULL;
-CREATE INDEX IF NOT EXISTS idx_knowledge_templates_kind
-    ON public.knowledge_templates(user_id, kind, updated_at DESC)
+CREATE INDEX IF NOT EXISTS idx_templates_kind_active
+    ON public.templates(user_id, kind, updated_at DESC)
     WHERE deleted_at IS NULL;
-CREATE INDEX IF NOT EXISTS idx_knowledge_templates_search
-    ON public.knowledge_templates USING gin(to_tsvector('english', COALESCE(name, '') || ' ' || COALESCE(description, '')))
+CREATE INDEX IF NOT EXISTS idx_templates_search_active
+    ON public.templates USING gin(to_tsvector('english', COALESCE(name, '') || ' ' || COALESCE(description, '')))
     WHERE deleted_at IS NULL;
 
-DROP TRIGGER IF EXISTS knowledge_templates_updated_at ON public.knowledge_templates;
-CREATE TRIGGER knowledge_templates_updated_at
-    BEFORE UPDATE ON public.knowledge_templates
-    FOR EACH ROW
-    EXECUTE FUNCTION public.handle_updated_at();
+DO $$
+BEGIN
+    IF to_regclass('public.knowledge_templates') IS NOT NULL THEN
+        INSERT INTO public.templates (
+            id, user_id, name, description, kind, status, source_file_id,
+            template_file_id, source_ingestion_id, source_hash, template_schema,
+            fields, preview_markdown, metadata, error, created_at, updated_at,
+            deleted_at
+        )
+        SELECT
+            id, user_id, name, description, kind::text, status::text,
+            source_file_id, template_file_id, source_ingestion_id, source_hash,
+            template_schema, fields, preview_markdown, metadata, error,
+            created_at, updated_at, deleted_at
+        FROM public.knowledge_templates
+        ON CONFLICT (id) DO UPDATE SET
+            name = EXCLUDED.name,
+            description = EXCLUDED.description,
+            kind = EXCLUDED.kind,
+            status = EXCLUDED.status,
+            source_file_id = EXCLUDED.source_file_id,
+            template_file_id = EXCLUDED.template_file_id,
+            source_ingestion_id = EXCLUDED.source_ingestion_id,
+            source_hash = EXCLUDED.source_hash,
+            template_schema = EXCLUDED.template_schema,
+            fields = EXCLUDED.fields,
+            preview_markdown = EXCLUDED.preview_markdown,
+            metadata = EXCLUDED.metadata,
+            error = EXCLUDED.error,
+            updated_at = EXCLUDED.updated_at,
+            deleted_at = EXCLUDED.deleted_at;
+    END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS public.wiki_pages (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -373,7 +392,7 @@ ALTER TABLE public.normalized_artifacts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.document_outlines ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.document_outline_nodes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.retrieval_units ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.knowledge_templates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.wiki_pages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.context_assemblies ENABLE ROW LEVEL SECURITY;
 
@@ -399,7 +418,7 @@ BEGIN
         'document_outlines',
         'document_outline_nodes',
         'retrieval_units',
-        'knowledge_templates',
+        'templates',
         'wiki_pages',
         'context_assemblies'
     ]

@@ -78,11 +78,11 @@ spec:
                 secretKeyRef:
                   name: knowledge-secrets
                   key: NEO4J_URI
-            - name: NEO4J_USER
+            - name: NEO4J_USERNAME
               valueFrom:
                 secretKeyRef:
                   name: knowledge-secrets
-                  key: NEO4J_USER
+                  key: NEO4J_USERNAME
             - name: NEO4J_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -105,10 +105,16 @@ spec:
               value: "supabase"
             - name: KNOWLEDGE_PROCESSING_MODE
               value: "background"
+            - name: KNOWLEDGE_EMBEDDING_PROVIDER
+              value: "openai"
+            - name: OPENAI_EMBEDDING_MODEL
+              value: "text-embedding-3-small"
             - name: KNOWLEDGE_EMBEDDING_DIMENSION
-              value: "384"
+              value: "1536"
             - name: QDRANT_COLLECTION
               value: "finaiance_memory"
+            - name: KNOWLEDGE_ALLOW_SERVICE_PROVIDER_FALLBACK
+              value: "false"
             - name: PYTHONUNBUFFERED
               value: "1"
           resources:
