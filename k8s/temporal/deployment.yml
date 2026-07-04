@@ -38,6 +38,9 @@ spec:
                   key: POSTGRES_PASSWORD
             - name: DYNAMIC_CONFIG_FILE_PATH
               value: "config/dynamicconfig/development-sql.yaml"
+          volumeMounts:
+            - name: dynamicconfig
+              mountPath: /etc/temporal/config/dynamicconfig
           resources:
             requests:
               cpu: 500m
@@ -45,3 +48,7 @@ spec:
             limits:
               cpu: "2"
               memory: 3Gi
+      volumes:
+        - name: dynamicconfig
+          configMap:
+            name: temporal-dynamicconfig

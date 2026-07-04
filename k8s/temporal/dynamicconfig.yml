@@ -1,0 +1,17 @@
+# Dynamic config for the temporal server. Newer builds of the mutable
+# temporalio/auto-setup:1.24 tag no longer bundle this file in the image
+# (which broke the server when a node replacement re-pulled the tag), so it
+# is shipped explicitly. Content matches temporal's docker-compose default.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: temporal-dynamicconfig
+  namespace: temporal
+data:
+  development-sql.yaml: |
+    limit.maxIDLength:
+      - value: 255
+        constraints: {}
+    system.forceSearchAttributesCacheRefreshOnRead:
+      - value: true
+        constraints: {}
