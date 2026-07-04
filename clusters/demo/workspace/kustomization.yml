@@ -24,4 +24,4 @@ patches:
         value: demo-public
       - op: replace
         path: /metadata/annotations/alb.ingress.kubernetes.io~1certificate-arn
-        value: PLACEHOLDER_CERT_ARN_clickhouse_workspace
+        value: arn:aws:acm:us-east-1:548772673111:certificate/1c1a072f-a927-4023-a17a-744759b0439f

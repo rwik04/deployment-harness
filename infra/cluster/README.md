@@ -14,11 +14,13 @@ Account-level resources (ECR, static site, Route53 zone, admin IAM) live in
 ## Commands
 
 The S3 backend in Terraform 1.5.x cannot read the `aws login` credential
-cache, so export ephemeral credentials into the shell first (the AWS provider
-itself doesn't need this, only the backend):
+cache, so run terraform through the `terraform` profile in ~/.aws/config
+(its credential_process re-exports the login session and self-refreshes,
+which long applies need — a one-shot `eval $(aws configure
+export-credentials --format env)` expires mid-apply on EKS creation):
 
 ```sh
-eval "$(aws configure export-credentials --format env)"
+export AWS_PROFILE=terraform AWS_SDK_LOAD_CONFIG=1
 ```
 
 Always pair the same env's `TF_DATA_DIR`, backend config, and tfvars:

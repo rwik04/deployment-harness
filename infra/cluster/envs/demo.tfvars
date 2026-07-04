@@ -69,9 +69,9 @@ alb_service_hosts = [
   "langfuse.demo.finaiance.com",
 ]
 
-# Flip to true AFTER the first apply: the demo-public ALB only exists once the
+# Was false for the first apply: the demo-public ALB only exists once the
 # ALB controller reconciles the ArgoCD ingress created in that apply.
-create_alb_dns_records = false
+create_alb_dns_records = true
 
 manage_external_secrets = true
 manage_metrics_server   = true

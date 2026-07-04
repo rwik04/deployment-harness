@@ -27,4 +27,4 @@ patches:
         value: demo-public
       - op: replace
         path: /metadata/annotations/alb.ingress.kubernetes.io~1certificate-arn
-        value: PLACEHOLDER_CERT_ARN_supa,PLACEHOLDER_CERT_ARN_supabasestudio
+        value: arn:aws:acm:us-east-1:548772673111:certificate/3096b267-358f-4e93-9eb6-e11880d96796,arn:aws:acm:us-east-1:548772673111:certificate/3096b267-358f-4e93-9eb6-e11880d96796basestudio

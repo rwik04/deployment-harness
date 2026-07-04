@@ -24,4 +24,4 @@ patches:
         value: demo-public
       - op: replace
         path: /metadata/annotations/alb.ingress.kubernetes.io~1certificate-arn
-        value: PLACEHOLDER_CERT_ARN_api
+        value: arn:aws:acm:us-east-1:548772673111:certificate/795ac234-df56-484a-a042-cd76aa200460

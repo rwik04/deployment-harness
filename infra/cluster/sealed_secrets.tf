@@ -1,6 +1,8 @@
 resource "helm_release" "sealed_secrets" {
   name       = "sealed-secrets"
-  repository = "https://bitnami-labs.github.io/sealed-secrets"
+  # The project moved from the bitnami-labs GitHub org to bitnami (2026);
+  # the old bitnami-labs.github.io chart URL now 404s.
+  repository = "https://bitnami.github.io/sealed-secrets"
   chart      = "sealed-secrets"
   namespace  = "kube-system"
   version    = "2.16.1"
