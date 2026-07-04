@@ -256,6 +256,7 @@ services:
         strip_path: true
         hosts:
           - supabasestudio.finaiance.com
+          - supabasestudio.demo.finaiance.com  # demo cluster serves the same config; hosts are OR-matched
         paths:
           - /
     plugins:
