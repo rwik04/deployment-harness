@@ -2,7 +2,7 @@ data "aws_region" "current" {}
 
 module "aws_load_balancer_controller_irsa_role" {
   source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts-eks"
-  version = "~> 5.0"
+  version = "5.60.0"
 
   role_name = "aws-load-balancer-controller-${module.eks.cluster_name}"
 

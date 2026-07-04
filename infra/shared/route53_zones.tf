@@ -78,75 +78,6 @@ resource "aws_route53_record" "static_site_cert_validation" {
 }
 
 # ---------------------------------------------------------------------------
-# Shared ALB — Kubernetes service hostnames
-# ---------------------------------------------------------------------------
-# The AWS Load Balancer Controller builds one ALB from the `finaiance-public`
-# IngressGroup and tags it with `ingress.k8s.aws/stack=finaiance-public`.
-# Looking it up by tag lets the ALIAS records auto-track the ALB if it is
-# ever recreated.
-
-data "aws_lb" "finaiance_public" {
-  tags = {
-    "ingress.k8s.aws/stack" = "finaiance-public"
-  }
-}
-
-locals {
-  # Service hostnames served by the shared ALB. New ingresses on the
-  # `finaiance-public` group only need a line added here.
-  alb_service_hosts = toset([
-    "app.finaiance.com",
-    "api.finaiance.com",
-    "workspace.finaiance.com",
-    "supa.finaiance.com",
-    "supabasestudio.finaiance.com",
-    "infisical.finaiance.com",
-    "infisical-aws.finaiance.com",
-    "clickhouse.finaiance.com",
-    "models.finaiance.com",
-    "argocd.finaiance.com",
-    "monitoring.finaiance.com",
-    "langfuse.finaiance.com",
-  ])
-
-}
-
-resource "aws_route53_record" "alb_service" {
-  for_each = local.alb_service_hosts
-  zone_id  = aws_route53_zone.finaiance_com.zone_id
-  name     = each.value
-  type     = "A"
-
-  alias {
-    name                   = data.aws_lb.finaiance_public.dns_name
-    zone_id                = data.aws_lb.finaiance_public.zone_id
-    evaluate_target_health = false
-  }
-}
-
-# ACM validation CNAMEs for every ALB cert, keyed by the domain they prove
-# ownership of. Sourced from the cert resources in acm_alb_certs.tf so SANs
-# are picked up automatically.
-resource "aws_route53_record" "alb_cert_validation" {
-  for_each = merge([
-    for cert in aws_acm_certificate.alb : {
-      for dvo in cert.domain_validation_options : dvo.domain_name => {
-        name   = dvo.resource_record_name
-        type   = dvo.resource_record_type
-        record = dvo.resource_record_value
-      }
-    }
-  ]...)
-
-  zone_id         = aws_route53_zone.finaiance_com.zone_id
-  name            = each.value.name
-  type            = each.value.type
-  ttl             = 60
-  records         = [each.value.record]
-  allow_overwrite = true
-}
-
-# ---------------------------------------------------------------------------
 # Email — Google Workspace
 # ---------------------------------------------------------------------------
 
@@ -260,7 +191,7 @@ resource "aws_route53_record" "gh_finai_e_verification" {
 # ---------------------------------------------------------------------------
 
 output "finaiance_com_zone_id" {
-  description = "Route 53 zone ID for finaiance.com — reference this from per-service DNS records."
+  description = "Route 53 zone ID for finaiance.com — pass as route53_zone_id to the cluster stack."
   value       = aws_route53_zone.finaiance_com.zone_id
 }
 

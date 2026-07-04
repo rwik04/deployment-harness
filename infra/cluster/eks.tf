@@ -1,9 +1,10 @@
 module "eks" {
   source  = "terraform-aws-modules/eks/aws"
-  version = "~> 21.0"
+  # Pinned exactly — see note in networking.tf.
+  version = "21.17.0"
 
-  name               = "finaiance-cluster"
-  kubernetes_version = "1.34"
+  name               = var.cluster_name
+  kubernetes_version = var.kubernetes_version
 
   enable_irsa                              = true
   enable_cluster_creator_admin_permissions = true
@@ -20,7 +21,7 @@ module "eks" {
   endpoint_private_access = true
 
   node_security_group_tags = {
-    "kubernetes.io/cluster/finaiance-cluster" = null
+    "kubernetes.io/cluster/${var.cluster_name}" = null
   }
 
   eks_managed_node_groups = {
@@ -32,7 +33,7 @@ module "eks" {
       iam_role_arn      = aws_iam_role.eks_nodes.arn
       max_pods_per_node = 110
       disk_size         = 50
-      subnet_ids        = [module.vpc.private_subnets[0]] # us-east-1a
+      subnet_ids        = [module.vpc.private_subnets[0]] # azs[0]
 
       min_size     = 1
       max_size     = 1
@@ -66,7 +67,7 @@ module "eks" {
       iam_role_arn        = aws_iam_role.eks_nodes.arn
       max_pods_per_node   = 110
       disk_size           = 60
-      subnet_ids          = [module.vpc.private_subnets[1]] # us-east-1b
+      subnet_ids          = [module.vpc.private_subnets[1]] # azs[1]
 
       min_size     = 1
       max_size     = 1
@@ -99,7 +100,7 @@ module "eks" {
     #   iam_role_arn      = aws_iam_role.eks_nodes.arn
     #   max_pods_per_node = 110
     #   disk_size         = 70
-    #   subnet_ids        = [module.vpc.private_subnets[0]] # us-east-1a
+    #   subnet_ids        = [module.vpc.private_subnets[0]] # azs[0]
 
     #   min_size = 1
     #   max_size = 1
@@ -159,7 +160,7 @@ module "eks" {
 
 module "ebs_csi_irsa_role" {
   source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts-eks"
-  version = "~> 5.0"
+  version = "5.60.0"
 
   role_name             = "ebs-csi-role-${module.eks.cluster_name}"
   attach_ebs_csi_policy = true

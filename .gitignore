@@ -1,4 +1,14 @@
 /infra/.terraform
+/infra/**/.terraform
+/infra/**/.terraform.finaiance
+/infra/**/.terraform.demo
+
+# Terraform state lives in S3 (bucket finaiance-terraform-state; see
+# infra/cluster/backends/ and infra/shared/provider.tf). Never commit state.
+/infra/**/*.tfstate
+/infra/**/*.tfstate.*
+/infra/*.tfstate
+/infra/*.tfstate.*
 
 # Local-only plaintext working copies of Kubernetes Secrets that are committed
 # in their *.sealed.yml form. NEVER commit these.

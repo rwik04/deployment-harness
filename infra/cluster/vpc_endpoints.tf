@@ -6,5 +6,5 @@ resource "aws_vpc_endpoint" "s3" {
   vpc_endpoint_type = "Gateway"
   route_table_ids   = module.vpc.private_route_table_ids
 
-  tags = { Name = "finaiance-s3-gw" }
+  tags = { Name = "${var.name_prefix}-s3-gw" }
 }

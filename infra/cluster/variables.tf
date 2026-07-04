@@ -1,0 +1,107 @@
+# Per-cluster interface. This root is applied once per cluster with its own
+# tfvars file (envs/*.tfvars) and its own S3 state key (backends/*.s3.tfbackend).
+# GOLDEN RULE: envs/finaiance.tfvars must reproduce the pre-split literals
+# exactly so `terraform plan` stays a no-op for the live cluster.
+
+variable "cluster_name" {
+  description = "EKS cluster name (unique per account+region)."
+  type        = string
+}
+
+variable "name_prefix" {
+  description = "Prefix for cluster-scoped AWS resource names/tags: VPC, EFS creation token + SG, S3 gateway tag, cert tags."
+  type        = string
+}
+
+variable "kubernetes_version" {
+  description = "EKS Kubernetes version."
+  type        = string
+  default     = "1.34"
+}
+
+variable "vpc_cidr" {
+  description = "VPC CIDR. Must be unique across clusters if they are ever peered."
+  type        = string
+}
+
+variable "public_subnet_cidrs" {
+  type = list(string)
+}
+
+variable "private_subnet_cidrs" {
+  type = list(string)
+}
+
+variable "azs" {
+  description = "Availability zones; node groups pin to [0] (spot) and [1] (on-demand)."
+  type        = list(string)
+  default     = ["us-east-1a", "us-east-1b"]
+}
+
+variable "node_role_name" {
+  description = "Name for the node-group IAM role. IAM role names are account-global, so this must differ per cluster."
+  type        = string
+}
+
+variable "domain" {
+  description = "Base domain for this cluster's ingress hostnames (argocd.<domain>, monitoring.<domain>, ...)."
+  type        = string
+}
+
+variable "route53_zone_id" {
+  description = "Hosted zone that receives this cluster's ALB alias + ACM validation records (owned by infra/shared)."
+  type        = string
+}
+
+variable "ingress_group_name" {
+  description = "ALB IngressGroup name. Must be unique per cluster: the controller tags the ALB with ingress.k8s.aws/stack=<this>, and route53_records.tf discovers the ALB by that tag."
+  type        = string
+}
+
+variable "alb_cert_groups" {
+  description = "ACM certificate bundles terminated at this cluster's ALB, keyed by stable bundle name. Keys are for_each keys in state — never rename a key for a live cluster (it replaces the cert)."
+  type = map(object({
+    primary = string
+    sans    = list(string)
+  }))
+
+  validation {
+    condition     = contains(keys(var.alb_cert_groups), "argocd") && contains(keys(var.alb_cert_groups), "monitoring")
+    error_message = "alb_cert_groups must contain 'argocd' and 'monitoring' keys — their cert ARNs are referenced by the ArgoCD and Grafana helm ingresses."
+  }
+}
+
+variable "alb_service_hosts" {
+  description = "Full hostnames aliased to this cluster's ALB. Values are for_each keys in state — use complete FQDNs."
+  type        = set(string)
+}
+
+variable "create_alb_dns_records" {
+  description = "The ALB only exists after the ALB controller reconciles the first ingress (installed in the same apply). Bring a new cluster up with false, then flip to true for a second apply."
+  type        = bool
+  default     = true
+}
+
+variable "manage_external_secrets" {
+  description = "Install External Secrets Operator via this stack. false for the original cluster until its out-of-band helm release is terraform-imported."
+  type        = bool
+  default     = false
+}
+
+variable "external_secrets_chart_version" {
+  description = "external-secrets chart version (cluster A runs 2.2.0, installed out-of-band)."
+  type        = string
+  default     = "2.2.0"
+}
+
+variable "manage_metrics_server" {
+  description = "Install metrics-server via this stack (HPAs depend on it). false for the original cluster until its out-of-band helm release is terraform-imported."
+  type        = bool
+  default     = false
+}
+
+variable "metrics_server_chart_version" {
+  description = "metrics-server chart version (cluster A runs 3.13.0, installed out-of-band)."
+  type        = string
+  default     = "3.13.0"
+}

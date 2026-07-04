@@ -1,5 +1,10 @@
 terraform {
   required_version = ">= 1.5.0"
+
+  # Partial backend config: bucket/key/lock table come from backends/<env>.s3.tfbackend,
+  # selected at init time together with the matching TF_DATA_DIR (see README.md).
+  backend "s3" {}
+
   required_providers {
     aws = {
       source  = "hashicorp/aws"

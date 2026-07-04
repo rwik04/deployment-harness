@@ -1,0 +1,5 @@
+bucket         = "finaiance-terraform-state"
+key            = "clusters/finaiance-cluster/terraform.tfstate"
+region         = "us-east-1"
+dynamodb_table = "finaiance-terraform-locks"
+encrypt        = true

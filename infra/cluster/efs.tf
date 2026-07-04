@@ -1,6 +1,6 @@
 
 resource "aws_efs_file_system" "meridian" {
-  creation_token   = "finaiance-meridian"
+  creation_token   = "${var.name_prefix}-meridian"
   encrypted        = true
   performance_mode = "generalPurpose"
   throughput_mode  = "bursting"
@@ -14,17 +14,17 @@ resource "aws_efs_file_system" "meridian" {
   }
 
   tags = {
-    Name = "finaiance-meridian"
+    Name = "${var.name_prefix}-meridian"
   }
 }
 
 resource "aws_security_group" "efs_meridian" {
-  name        = "finaiance-efs-meridian"
+  name        = "${var.name_prefix}-efs-meridian"
   description = "Allow NFS from EKS nodes to the meridian EFS file system"
   vpc_id      = module.vpc.vpc_id
 
   tags = {
-    Name = "finaiance-efs-meridian"
+    Name = "${var.name_prefix}-efs-meridian"
   }
 }
 
@@ -48,7 +48,7 @@ resource "aws_efs_mount_target" "meridian" {
 # IRSA for the aws-efs-csi-driver EKS addon (controller SA in kube-system).
 module "efs_csi_irsa_role" {
   source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts-eks"
-  version = "~> 5.0"
+  version = "5.60.0"
 
   role_name             = "efs-csi-role-${module.eks.cluster_name}"
   attach_efs_csi_policy = true
@@ -65,6 +65,8 @@ module "efs_csi_irsa_role" {
 }
 
 # MERIDIAN StorageClass for dynamic provisioning via EFS access points.
+# The StorageClass name is intentionally NOT prefixed: k8s/meridian/api/pvc.yml
+# references "efs-meridian" by name on every cluster.
 resource "kubernetes_storage_class" "efs_meridian" {
   metadata {
     name = "efs-meridian"

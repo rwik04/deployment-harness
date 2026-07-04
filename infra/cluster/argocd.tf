@@ -9,7 +9,7 @@ resource "helm_release" "argocd" {
   values = [
     yamlencode({
       global = {
-        domain = "argocd.finaiance.com"
+        domain = "argocd.${var.domain}"
       }
 
       configs = {
@@ -23,15 +23,15 @@ resource "helm_release" "argocd" {
           enabled          = true
           ingressClassName = "alb"
           annotations = {
-            "alb.ingress.kubernetes.io/group.name"       = "finaiance-public"
+            "alb.ingress.kubernetes.io/group.name"       = var.ingress_group_name
             "alb.ingress.kubernetes.io/scheme"           = "internet-facing"
             "alb.ingress.kubernetes.io/target-type"      = "ip"
             "alb.ingress.kubernetes.io/listen-ports"     = "[{\"HTTP\":80},{\"HTTPS\":443}]"
             "alb.ingress.kubernetes.io/ssl-redirect"     = "443"
-            "alb.ingress.kubernetes.io/certificate-arn"  = "arn:aws:acm:us-east-1:548772673111:certificate/f6081d68-3c25-491e-bd5f-250435158974"
+            "alb.ingress.kubernetes.io/certificate-arn"  = aws_acm_certificate.alb["argocd"].arn
             "alb.ingress.kubernetes.io/backend-protocol" = "HTTP"
           }
-          hostname = "argocd.finaiance.com"
+          hostname = "argocd.${var.domain}"
           path     = "/"
           pathType = "Prefix"
         }
