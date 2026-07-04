@@ -27,4 +27,4 @@ patches:
         value: demo-public
       - op: replace
         path: /metadata/annotations/alb.ingress.kubernetes.io~1certificate-arn
-        value: arn:aws:acm:us-east-1:548772673111:certificate/3096b267-358f-4e93-9eb6-e11880d96796,arn:aws:acm:us-east-1:548772673111:certificate/3096b267-358f-4e93-9eb6-e11880d96796basestudio
+        value: arn:aws:acm:us-east-1:548772673111:certificate/3096b267-358f-4e93-9eb6-e11880d96796,arn:aws:acm:us-east-1:548772673111:certificate/0de42d5b-7aa9-40d4-8f8f-b5c679fb882e
