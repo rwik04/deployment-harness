@@ -4,5 +4,6 @@ kind: Kustomization
 resources:
   - namespace.yml
   - secret-store.yml
+  - dynamicconfig.yml
   - deployment.yml
   - service.yml
