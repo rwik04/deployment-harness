@@ -12,7 +12,7 @@ spec:
   template:
     metadata:
       annotations:
-        rollout.finaiance.com/restarted-at: "2026-07-04T03:45:29Z"
+        rollout.finaiance.com/restarted-at: "2026-07-04T03:59:00Z"
       labels:
         app: knowledge
     spec:
@@ -112,7 +112,7 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: knowledge-secrets
-                  key: TYPESENSE_API_KEY
+                  key: INTERNAL_API_KEY
             # --- Non-secret runtime config ---
             - name: POSTGRES_USER
               value: "postgres"
