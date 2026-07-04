@@ -13,10 +13,25 @@ spec:
       app: memgraph
   template:
     metadata:
+      annotations:
+        rollout.finaiance.com/restarted-at: "2026-07-04T06:00:00Z"
       labels:
         app: memgraph
     spec:
       terminationGracePeriodSeconds: 60
+      initContainers:
+        - name: fix-data-permissions
+          image: memgraph/memgraph-mage:3.11.0-relwithdebinfo
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - chown -R memgraph:memgraph /var/lib/memgraph
+          securityContext:
+            runAsUser: 0
+          volumeMounts:
+            - name: memgraph-data
+              mountPath: /var/lib/memgraph
       containers:
         - name: memgraph
           image: memgraph/memgraph-mage:3.11.0-relwithdebinfo
