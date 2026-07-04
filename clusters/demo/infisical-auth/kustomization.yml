@@ -1,0 +1,9 @@
+# Demo cluster does NOT run the Infisical app (it shares the original
+# cluster's Infisical at infisical-aws.finaiance.com). Every ClusterSecretStore
+# still authenticates via the infisical-auth-secret in the infisical namespace,
+# so only the namespace + sealed machine-identity credentials are deployed.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yml
+  - auth-secret.sealed.yml

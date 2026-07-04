@@ -43,10 +43,13 @@ Never run `terraform init -upgrade` casually — both roots pin providers via
 1. Copy an `envs/*.tfvars` + `backends/*.s3.tfbackend` pair; change every
    name/CIDR/hostname (IAM role names and EKS cluster names are account-global;
    the ingress group name must be unique or DNS record lookup multi-matches).
-2. Apply with `create_alb_dns_records = false` — the ALB doesn't exist until
+2. First apply the VPC alone: `terraform apply -target=module.vpc ...`.
+   (aws_efs_mount_target keys on subnet IDs, which are unknown until the VPC
+   exists; existing clusters are unaffected — their subnets are in state.)
+3. Apply with `create_alb_dns_records = false` — the ALB doesn't exist until
    the ALB controller (installed by this apply) reconciles the ArgoCD ingress.
-3. Flip `create_alb_dns_records = true`, apply again → Route53 alias records.
-4. Continue with the GitOps bootstrap (sealed-secrets master key restore,
+4. Flip `create_alb_dns_records = true`, apply again → Route53 alias records.
+5. Continue with the GitOps bootstrap (sealed-secrets master key restore,
    `clusters/<name>/` overlays, ArgoCD ApplicationSet) — see `clusters/README`
    and DEPLOYMENT.md.
 

@@ -1,0 +1,14 @@
+# Demo-cluster overlay for k8s/memgraph — synced by the demo ArgoCD ApplicationSet
+# (clusters/demo/argocd). Image tags come from the base and stay identical to
+# the original cluster.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../k8s/memgraph
+patches:
+  - target:
+      kind: ClusterSecretStore
+    patch: |-
+      - op: replace
+        path: /spec/provider/infisical/secretsScope/environmentSlug
+        value: demo

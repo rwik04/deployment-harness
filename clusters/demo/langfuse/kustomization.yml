@@ -1,0 +1,27 @@
+# Demo-cluster overlay for k8s/langfuse — synced by the demo ArgoCD ApplicationSet
+# (clusters/demo/argocd). Image tags come from the base and stay identical to
+# the original cluster.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../k8s/langfuse
+patches:
+  - target:
+      kind: ClusterSecretStore
+    patch: |-
+      - op: replace
+        path: /spec/provider/infisical/secretsScope/environmentSlug
+        value: demo
+  - target:
+      kind: Ingress
+      name: langfuse-web-ingress-alb
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: langfuse.demo.finaiance.com
+      - op: replace
+        path: /metadata/annotations/alb.ingress.kubernetes.io~1group.name
+        value: demo-public
+      - op: replace
+        path: /metadata/annotations/alb.ingress.kubernetes.io~1certificate-arn
+        value: PLACEHOLDER_CERT_ARN_langfuse

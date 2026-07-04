@@ -1,0 +1,12 @@
+# Demo-cluster overlay for k8s/models — synced by the demo ArgoCD ApplicationSet.
+#
+# Passthrough only: k8s/models currently ships just the namespace (the GPU
+# services, secret-store, and ingress are commented out in the base, matching
+# the disabled gpu_nodes group in infra/cluster/eks.tf). If the base re-enables
+# them, add here: the environmentSlug->demo ClusterSecretStore patch and an
+# Ingress patch for models-ingress-alb (host models.demo.finaiance.com,
+# group demo-public, cert bundle "models" from terraform output).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../k8s/models

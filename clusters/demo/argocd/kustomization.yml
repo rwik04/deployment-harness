@@ -1,0 +1,10 @@
+# Demo cluster's ArgoCD bootstrap: its own ApplicationSet (globbing
+# clusters/demo/*) + the repo-credential secret store. Applied once manually
+# with `kubectl apply -k clusters/demo/argocd`; after that this directory is
+# itself one of the generated Applications (self-managing, like k8s/argocd
+# on the original cluster).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - secret-store.yml
+  - applicationset.yml
