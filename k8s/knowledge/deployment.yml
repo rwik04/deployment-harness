@@ -112,7 +112,7 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: knowledge-secrets
-                  key: INTERNAL_API_KEY
+                  key: TYPESENSE_API_KEY
             # --- Non-secret runtime config ---
             - name: POSTGRES_USER
               value: "postgres"
