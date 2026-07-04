@@ -12,6 +12,7 @@ resource "helm_release" "metrics_server" {
   chart      = "metrics-server"
   version    = var.metrics_server_chart_version
   namespace  = "kube-system"
+  values     = var.metrics_server_values
 
   depends_on = [module.eks]
 }

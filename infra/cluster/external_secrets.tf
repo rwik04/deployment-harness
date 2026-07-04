@@ -13,6 +13,7 @@ resource "helm_release" "external_secrets" {
   version          = var.external_secrets_chart_version
   namespace        = "infisical"
   create_namespace = true
+  values           = var.external_secrets_values
 
   depends_on = [module.eks]
 }

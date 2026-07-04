@@ -94,6 +94,12 @@ variable "external_secrets_chart_version" {
   default     = "2.2.0"
 }
 
+variable "external_secrets_values" {
+  description = "Raw helm values documents for external-secrets. Must match the live release's user-supplied values exactly for an imported release to plan as a no-op."
+  type        = list(string)
+  default     = []
+}
+
 variable "manage_metrics_server" {
   description = "Install metrics-server via this stack (HPAs depend on it). false for the original cluster until its out-of-band helm release is terraform-imported."
   type        = bool
@@ -104,4 +110,10 @@ variable "metrics_server_chart_version" {
   description = "metrics-server chart version (cluster A runs 3.13.0, installed out-of-band)."
   type        = string
   default     = "3.13.0"
+}
+
+variable "metrics_server_values" {
+  description = "Raw helm values documents for metrics-server. Must match the live release's user-supplied values exactly for an imported release to plan as a no-op."
+  type        = list(string)
+  default     = []
 }

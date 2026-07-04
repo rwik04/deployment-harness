@@ -84,7 +84,29 @@ alb_service_hosts = [
 
 create_alb_dns_records = true
 
-# ESO + metrics-server exist on this cluster but were installed out-of-band.
-# Flip to true only together with `terraform import` of the existing releases.
-manage_external_secrets = false
-manage_metrics_server   = false
+# ESO + metrics-server were installed out-of-band and terraform-imported
+# (2026-07-04). The values below reproduce each live release's user-supplied
+# values EXACTLY — changing them upgrades the release on the live cluster.
+manage_external_secrets = true
+manage_metrics_server   = true
+
+external_secrets_values = [
+  <<-EOT
+  installCRDs: true
+  EOT
+]
+
+# Note: the odd arg list is verbatim what the live release was installed with
+# (the address-types list was split across args); metrics-server works, so it
+# is preserved as-is rather than corrected during import.
+metrics_server_values = [
+  <<-EOT
+  args:
+  - --kubelet-insecure-tls
+  - --kubelet-preferred-address-types=InternalIP
+  - Hostname
+  - InternalDNS
+  - ExternalDNS
+  - ExternalIP
+  EOT
+]
