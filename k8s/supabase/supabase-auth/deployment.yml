@@ -119,6 +119,29 @@ spec:
             secretKeyRef:
               name: supabase-secrets
               key: ENABLE_SAML_SSO
+        # Google OAuth sign-in. Enabled per cluster via the Infisical env
+        # (demo: true, dev/prod: false with inert empty values — gotrue only
+        # validates provider config when the provider is enabled).
+        - name: GOTRUE_EXTERNAL_GOOGLE_ENABLED
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: ENABLE_GOOGLE_OAUTH
+        - name: GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: GOOGLE_OAUTH_CLIENT_ID
+        - name: GOTRUE_EXTERNAL_GOOGLE_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: GOOGLE_OAUTH_CLIENT_SECRET
+        - name: GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI
+          valueFrom:
+            secretKeyRef:
+              name: supabase-secrets
+              key: GOOGLE_OAUTH_REDIRECT_URI
         - name: GOTRUE_SAML_PRIVATE_KEY
           valueFrom:
             secretKeyRef:
