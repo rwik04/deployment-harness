@@ -471,6 +471,7 @@ declare
   vault_secret_id uuid;
   secret_name text;
   existing_vault_id uuid;
+  orphaned_vault_id uuid;
 begin
   -- Validate user and provider - FIXED: Use qualified parameter name
   current_user_id := public.validate_api_key_request(set_api_key.provider);
@@ -506,23 +507,44 @@ begin
       and api_secrets.provider = set_api_key.provider
     returning api_secrets.id into secret_id;
   else
-    -- Create new encrypted secret using vault.create_secret()
-    -- This automatically encrypts the secret and stores it in vault.secrets
-    -- Note: vault.create_secret() handles encryption, nonce generation, and key management
-    -- Note: Orphaned secret check removed for performance - vault.create_secret() will handle
-    --       conflicts via unique constraint on name if needed
-    -- FIXED: Use qualified parameter name
-    select vault.create_secret(
-      set_api_key.api_key,
-      secret_name,
-      'API key for ' || set_api_key.provider || ' provider'
-    ) into vault_secret_id;
-    
-    -- Insert mapping record
-    -- FIXED: Use qualified parameter name
-    insert into public.api_secrets (user_id, provider, vault_secret_id)
-    values (current_user_id, set_api_key.provider, vault_secret_id)
-    returning id into secret_id;
+    -- Recover a vault secret that exists by name but lost its api_secrets
+    -- mapping. Without this, vault.create_secret() raises secrets_name_idx.
+    select vault.secrets.id into orphaned_vault_id
+      from vault.secrets
+      where vault.secrets.name = secret_name;
+
+    if orphaned_vault_id is not null then
+      perform vault.update_secret(
+        orphaned_vault_id,
+        set_api_key.api_key,
+        secret_name,
+        'API key for ' || set_api_key.provider || ' provider'
+      );
+
+      insert into public.api_secrets (user_id, provider, vault_secret_id)
+      values (current_user_id, set_api_key.provider, orphaned_vault_id)
+      on conflict on constraint api_secrets_user_provider_unique
+      do update set
+        vault_secret_id = excluded.vault_secret_id,
+        updated_at = now()
+      returning api_secrets.id into secret_id;
+    else
+      -- Create new encrypted secret using vault.create_secret()
+      -- This automatically encrypts the secret and stores it in vault.secrets
+      -- Note: vault.create_secret() handles encryption, nonce generation, and key management
+      -- FIXED: Use qualified parameter name
+      select vault.create_secret(
+        set_api_key.api_key,
+        secret_name,
+        'API key for ' || set_api_key.provider || ' provider'
+      ) into vault_secret_id;
+
+      -- Insert mapping record
+      -- FIXED: Use qualified parameter name
+      insert into public.api_secrets (user_id, provider, vault_secret_id)
+      values (current_user_id, set_api_key.provider, vault_secret_id)
+      returning id into secret_id;
+    end if;
   end if;
   
   return secret_id;
