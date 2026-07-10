@@ -11,4 +11,4 @@ resources:
 images:
 - name: knowledge
   newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/knowledge
-  newTag: sha-6293e9e
+  newTag: sha-87da9be
