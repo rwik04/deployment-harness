@@ -73,7 +73,7 @@ spec:
                   name: knowledge-secrets
                   key: INTERNAL_API_KEY
             - name: MEMGRAPH_URI
-              value: "bolt://memgraph-service.memgraph.svc.cluster.local:7687"
+              value: "bolt://neo4j-service.neo4j.svc.cluster.local:7687"
             - name: MEMGRAPH_USER
               valueFrom:
                 secretKeyRef:
@@ -85,7 +85,7 @@ spec:
                   name: knowledge-secrets
                   key: NEO4J_PASSWORD
             - name: NEO4J_URI
-              value: "bolt://memgraph-service.memgraph.svc.cluster.local:7687"
+              value: "bolt://neo4j-service.neo4j.svc.cluster.local:7687"
             - name: NEO4J_ENCRYPTED
               value: "false"
             - name: NEO4J_USERNAME
