@@ -32,7 +32,7 @@ module "eks" {
       capacity_type     = "SPOT"
       iam_role_arn      = aws_iam_role.eks_nodes.arn
       max_pods_per_node = 110
-      disk_size         = 50
+      disk_size         = 100
       subnet_ids        = [module.vpc.private_subnets[0]] # azs[0]
 
       min_size     = 1
@@ -49,7 +49,7 @@ module "eks" {
         xvda = {
           device_name = "/dev/xvda"
           ebs = {
-            volume_size           = 50
+            volume_size           = 100
             volume_type           = "gp3"
             iops                  = 3000
             throughput            = 150
@@ -66,7 +66,7 @@ module "eks" {
       capacity_type       = "ON_DEMAND"
       iam_role_arn        = aws_iam_role.eks_nodes.arn
       max_pods_per_node   = 110
-      disk_size           = 60
+      disk_size           = 100
       subnet_ids          = [module.vpc.private_subnets[1]] # azs[1]
 
       min_size     = 1
@@ -82,7 +82,7 @@ module "eks" {
         xvda = {
           device_name = "/dev/xvda"
           ebs = {
-            volume_size           = 60
+            volume_size           = 100
             volume_type           = "gp3"
             iops                  = 3000
             throughput            = 150
