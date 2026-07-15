@@ -11,4 +11,4 @@ resources:
 images:
 - name: querier-service
   newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/querier-service
-  newTag: sha-f3b2abc
+  newTag: debug-claude-anthropic
