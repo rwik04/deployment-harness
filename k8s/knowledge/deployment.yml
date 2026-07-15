@@ -99,10 +99,7 @@ spec:
                   name: knowledge-secrets
                   key: NEO4J_PASSWORD
             - name: QDRANT_URL
-              valueFrom:
-                secretKeyRef:
-                  name: knowledge-secrets
-                  key: QDRANT_URL
+              value: "http://qdrant-service.qdrant.svc.cluster.local:6333"
             - name: QDRANT_API_KEY
               valueFrom:
                 secretKeyRef:
