@@ -14,7 +14,7 @@ spec:
   template:
     metadata:
       annotations:
-        rollout.finaiance.com/restarted-at: "2026-07-04T06:00:00Z"
+        rollout.finaiance.com/restarted-at: "2026-07-15T17:12:00Z"
       labels:
         app: memgraph
     spec:
