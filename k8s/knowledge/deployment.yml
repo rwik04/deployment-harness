@@ -110,6 +110,27 @@ spec:
                 secretKeyRef:
                   name: knowledge-typesense-secrets
                   key: TYPESENSE_API_KEY
+            # --- Langfuse (LLM cost/token tracing; optional) ---
+            - name: LANGFUSE_PUBLIC_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: knowledge-secrets
+                  key: LANGFUSE_PUBLIC_KEY
+            - name: LANGFUSE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: knowledge-secrets
+                  key: LANGFUSE_SECRET_KEY
+            - name: LANGFUSE_BASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: knowledge-secrets
+                  key: LANGFUSE_BASE_URL
+            - name: LANGFUSE_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: knowledge-secrets
+                  key: LANGFUSE_HOST
             # --- Non-secret runtime config ---
             - name: POSTGRES_USER
               value: "postgres"
