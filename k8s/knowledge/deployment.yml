@@ -152,6 +152,10 @@ spec:
               value: "platform_search"
             - name: KNOWLEDGE_ALLOW_SERVICE_PROVIDER_FALLBACK
               value: "false"
+            # agents_backend gateway — target for LLM usage-ledger emission
+            # (memory-engine token/cost tracking on the Intelligence page).
+            - name: AGENTS_BACKEND_URL
+              value: "http://agents-backend-service.agents-backend.svc.cluster.local:8000"
             - name: TEMPLATE_LLM_FAILURE_MODE
               value: "fallback"
             - name: PYTHONUNBUFFERED
