@@ -44,10 +44,14 @@ spec:
           value: "no"
         - name: DEFAULT_SENDER
           value: "notifications@finaiance.com"
+        # The letsencrypt cert lived on a hostPath from the old docker-compose VM
+        # and is absent on EKS, so postfix disabled TLS and STARTTLS returned
+        # "454 TLS not available" (breaking every SMTP client). Point at the
+        # self-signed snakeoil cert the image ships; clients use unverified TLS.
         - name: POSTFIX_smtpd_tls_cert_file
-          value: "/etc/letsencrypt/live/npm-9/fullchain.pem"
+          value: "/etc/ssl/certs/ssl-cert-snakeoil.pem"
         - name: POSTFIX_smtpd_tls_key_file
-          value: "/etc/letsencrypt/live/npm-9/privkey.pem"
+          value: "/etc/ssl/private/ssl-cert-snakeoil.key"
         - name: POSTFIX_smtpd_sasl_auth_enable
           value: "yes"
         - name: POSTFIX_smtpd_tls_auth_only
