@@ -11,4 +11,4 @@ resources:
 images:
 - name: modeler-service
   newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/modeler-service
-  newTag: sha-53ac33e
+  newTag: debug-20260727-182754
