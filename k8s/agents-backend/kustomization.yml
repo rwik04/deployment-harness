@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
 - namespace.yml
 - secrets-store.yml
+- bedrock-serviceaccount.yml
 - deployment.yml
 - service.yml
 - ingress-alb.yml

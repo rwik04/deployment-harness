@@ -3,6 +3,7 @@ kind: Kustomization
 
 resources:
 - secret-store.yml
+- bedrock-serviceaccount.yml
 - deployment.yml
 - service.yml
 - hpa.yml

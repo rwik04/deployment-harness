@@ -14,6 +14,7 @@ spec:
       labels:
         app: forecastor-agent
     spec:
+      serviceAccountName: bedrock-invoker
       securityContext:
         runAsUser: 1000
         runAsGroup: 1000
