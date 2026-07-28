@@ -11,4 +11,4 @@ resources:
 images:
 - name: agents-ui
   newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/agents-ui
-  newTag: sha-bf0c391
+  newTag: debug-20260728-185527
