@@ -117,3 +117,18 @@ variable "metrics_server_values" {
   type        = list(string)
   default     = []
 }
+
+variable "bedrock_namespace_service_accounts" {
+  description = "Kubernetes <namespace>:<serviceaccount> pairs allowed to assume the Bedrock IRSA role (bedrock.tf). Each listed SA must be annotated with eks.amazonaws.com/role-arn = <bedrock_irsa_role_arn> and its pods restarted. meridian workers run under meridian:meridian-api (WORKER_SERVICE_ACCOUNT)."
+  type        = list(string)
+  default = [
+    "agents-backend:bedrock-invoker", # Phase 1: document/spreadsheet agent (in-process LLM calls)
+    "meridian:meridian-api",          # meridian-api + its dynamically-spawned worker pods
+    # Phase 2 microservices — dedicated bedrock-invoker SA per namespace:
+    "deep-research:bedrock-invoker",
+    "querier:bedrock-invoker",
+    "dash:bedrock-invoker",
+    "forecastor:bedrock-invoker",
+    "modeler:bedrock-invoker",
+  ]
+}
