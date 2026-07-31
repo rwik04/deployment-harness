@@ -51,6 +51,15 @@ spec:
             - secretRef:
                 name: agents-backend-secrets
           env:
+            # Cap glibc malloc arenas. The app runs every blocking call through
+            # asyncio.to_thread, and glibc gives each thread its own arena
+            # (default cap 8 x nproc = 32). Freed memory in a non-main arena is
+            # never returned to the OS — malloc_trim only reclaims the main one —
+            # so RSS ratcheted to the limit and OOMKilled. Measured on this image
+            # at concurrency 8: 212Mi settled unset vs 35Mi at 2, with wall-clock
+            # identical to within 1% (the GIL already serialises these allocs).
+            - name: MALLOC_ARENA_MAX
+              value: "2"
             - name: RATE_LIMIT_PER_MINUTE
               value: "5000"
             # Tasks page firing poller. Runs on every replica; the
