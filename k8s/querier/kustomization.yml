@@ -12,4 +12,4 @@ resources:
 images:
 - name: querier-service
   newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/querier-service
-  newTag: debug-20260803-210819
+  newTag: sha-b00b4e8
