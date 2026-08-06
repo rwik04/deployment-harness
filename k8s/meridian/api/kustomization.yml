@@ -9,9 +9,9 @@ resources:
 - hpa.yml
 configMapGenerator:
 - literals:
-  - MASTER_WORKER_IMAGE=548772673111.dkr.ecr.us-east-1.amazonaws.com/meridian-worker:debug-flash-tone-20260804-1
+  - MASTER_WORKER_IMAGE=548772673111.dkr.ecr.us-east-1.amazonaws.com/meridian-worker:sha-a95067d
   name: meridian-api-config
 images:
 - name: meridian-api
   newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/meridian-api
-  newTag: debug-stranded-events-20260804-1
+  newTag: sha-a95067d

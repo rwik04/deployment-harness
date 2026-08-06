@@ -17,6 +17,15 @@ spec:
         target:
           type: Utilization
           averageUtilization: 75
+    # Utilization is a percentage of the *request* (2Gi), not the limit (3.5Gi),
+    # so 80% = 1.6Gi — comfortably above the ~0.5Gi idle baseline and early
+    # enough to spread load before a pod approaches the OOM limit at 175%.
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
