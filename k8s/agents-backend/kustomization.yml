@@ -13,4 +13,4 @@ resources:
 images:
 - name: agents-backend
   newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/agents-backend
-  newTag: debug-20260807-2fb3fb0
+  newTag: debug-20260807-9ca367a
