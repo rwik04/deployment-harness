@@ -29,7 +29,7 @@ module "eks" {
     spot_nodes = {
       ami_type          = "AL2023_ARM_64_STANDARD"
       instance_types    = ["m7g.xlarge"]
-      capacity_type     = "SPOT"
+      capacity_type     = "ON_DEMAND"
       iam_role_arn      = aws_iam_role.eks_nodes.arn
       max_pods_per_node = 110
       disk_size         = 100
@@ -40,7 +40,7 @@ module "eks" {
       desired_size = 1
       labels = {
         compute_type    = "ec2"
-        "capacity-type" = "spot"
+        "capacity-type" = "on-demand"
       }
 
       attach_cluster_primary_security_group = true
