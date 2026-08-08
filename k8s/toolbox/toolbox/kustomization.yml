@@ -9,7 +9,7 @@ resources:
 images:
 - name: toolbox
   newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/toolbox
-  newTag: sha-a35f79e
+  newTag: sha-edc9b5a
 - name: toolbox-sqlite-seed
   newName: 548772673111.dkr.ecr.us-east-1.amazonaws.com/toolbox-data-loader
   newTag: sqlite-seed-v3
