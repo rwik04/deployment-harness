@@ -35,12 +35,14 @@ spec:
         # default uses; the service "toolbox" resolves inside this namespace.
         - name: TOOLBOX_URL
           value: "http://toolbox.toolbox.svc.cluster.local:5000"
-        # Bridge for the OLD metadata_generator.py code that only checks
-        # detect_docker() (looks for /.dockerenv or RUNNING_IN_DOCKER). In K8s,
-        # /.dockerenv doesn't exist (containerd, not Docker), so without this
-        # the old code falls through to http://localhost:5001 and the pod hits
-        # itself. Safe to remove once the metadata-generator image is rebuilt
-        # with the TOOLBOX_URL-aware code on the snowflake-integration branch.
+        # Bridge for metadata_generator.py code that only checks detect_docker()
+        # (looks for /.dockerenv or RUNNING_IN_DOCKER). In K8s, /.dockerenv
+        # doesn't exist (containerd, not Docker), so without this the code falls
+        # through to http://localhost:5001 and the pod hits itself. Note this
+        # only ever helped the entrypoint's own run: RUNNING_IN_DOCKER was
+        # missing from the Dockerfile's /etc/environment whitelist, so every
+        # cron-spawned run still resolved localhost:5001 and failed. Safe to
+        # remove once an image carrying the TOOLBOX_URL-aware code is deployed.
         - name: RUNNING_IN_DOCKER
           value: "1"
         - name: LANGFUSE_BASE_URL
@@ -57,12 +59,18 @@ spec:
             cpu: 500m
             memory: 512Mi
         volumeMounts:
+        # These paths must match what metadata_generator.py resolves relative to
+        # its own __file__ — it never looks at /config or /prompt. Mounted at
+        # /config/tools.yaml the ConfigMap was silently ignored and the stale
+        # tools.yaml baked into the image won instead, which listed only
+        # finai_db_1/snowflake_3; _cleanup_removed_sources() then deleted the
+        # metadata rows for every source actually deployed here.
         - name: toolbox-config
-          mountPath: /config/tools.yaml
+          mountPath: /app/config/tools.yaml
           subPath: tools.yaml
           readOnly: true
         - name: config-volume
-          mountPath: /prompt/metadata_prompt.yaml
+          mountPath: /app/metadata_generator/prompt_store/metadata_prompt.yaml
           subPath: metadata_prompt.yaml
           readOnly: true
       volumes:
