@@ -412,6 +412,9 @@ spec:
           mountPath: /docker-entrypoint-initdb.d/migrations/99-18-connectors.sql
           subPath: 18-connectors.sql
         - name: app-schemas-vol
+          mountPath: /docker-entrypoint-initdb.d/migrations/99-19-proactive_tabs.sql
+          subPath: 19-proactive_tabs.sql
+        - name: app-schemas-vol
           mountPath: /docker-entrypoint-initdb.d/migrations/99-99-pgrst-reload.sql
           subPath: 99-pgrst_reload.sql
 
