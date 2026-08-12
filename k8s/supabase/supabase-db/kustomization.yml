@@ -41,8 +41,8 @@ configMapGenerator:
       - volumes/application_dbs/17-knowledge.sql
       - volumes/application_dbs/17-token_usage.sql
       - volumes/application_dbs/18-connectors.sql
-      - volumes/application_dbs/99-pgrst_reload.sql
       - volumes/application_dbs/19-proactive_tabs.sql
+      - volumes/application_dbs/99-pgrst_reload.sql
       - volumes/application_dbs/extensions.sql
 
 generatorOptions:
