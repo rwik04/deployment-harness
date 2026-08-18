@@ -62,6 +62,10 @@ spec:
               value: "2"
             - name: RATE_LIMIT_PER_MINUTE
               value: "5000"
+            # Development enables evaluation for users without an explicit
+            # preference. The application default is false for production.
+            - name: PROACTIVE_DEFAULT_ENABLED
+              value: "true"
             # Tasks page firing poller. Runs on every replica; the
             # claim_due_tasks RPC (FOR UPDATE SKIP LOCKED) makes that safe.
             - name: TASK_SCHEDULER_ENABLED

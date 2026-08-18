@@ -11,12 +11,14 @@ CREATE TABLE IF NOT EXISTS public.proactive_preferences (
   enabled boolean NOT NULL DEFAULT false,
   quiet_hours jsonb NOT NULL DEFAULT '{}'::jsonb,
   category_mutes jsonb NOT NULL DEFAULT '{}'::jsonb,
+  category_cooldowns jsonb NOT NULL DEFAULT '{}'::jsonb,
   max_surfaced_tabs integer NOT NULL DEFAULT 3 CHECK (max_surfaced_tabs BETWEEN 1 AND 20),
   new_project_allowed boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CHECK (jsonb_typeof(quiet_hours) = 'object'),
-  CHECK (jsonb_typeof(category_mutes) = 'object')
+  CHECK (jsonb_typeof(category_mutes) = 'object'),
+  CHECK (jsonb_typeof(category_cooldowns) = 'object')
 );
 
 CREATE TABLE IF NOT EXISTS public.proactive_tabs (
@@ -159,13 +161,63 @@ CREATE TABLE IF NOT EXISTS public.proactive_tab_evaluations (
 CREATE INDEX IF NOT EXISTS proactive_tab_evaluations_user_idx
   ON public.proactive_tab_evaluations (user_id, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS public.proactive_batch_evidence (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  batch_id uuid NOT NULL REFERENCES public.proactive_signal_batches(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  tenant_id uuid,
+  evidence_kind text NOT NULL,
+  evidence_id text NOT NULL,
+  source_ref jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (jsonb_typeof(source_ref) = 'object'),
+  UNIQUE (batch_id, evidence_kind, evidence_id)
+);
+
+-- Recurrence is a canonical, reviewable observation rather than an LLM-owned
+-- conclusion.  The fingerprint comes from compact Master result signals.
+CREATE TABLE IF NOT EXISTS public.proactive_patterns (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  tenant_id uuid,
+  kind text NOT NULL CHECK (kind = 'recurring_work'),
+  fingerprint text NOT NULL,
+  summary text NOT NULL DEFAULT '',
+  status text NOT NULL DEFAULT 'candidate' CHECK (status IN ('candidate', 'active', 'retired')),
+  occurrence_count integer NOT NULL DEFAULT 0 CHECK (occurrence_count >= 0),
+  first_observed_at timestamptz,
+  last_observed_at timestamptz,
+  next_review_at timestamptz,
+  expires_at timestamptz,
+  supporting_tab_ids uuid[] NOT NULL DEFAULT '{}',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, tenant_id, kind, fingerprint)
+);
+
+CREATE TABLE IF NOT EXISTS public.proactive_execution_grants (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tab_id uuid NOT NULL REFERENCES public.proactive_tabs(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  tenant_id uuid,
+  target_project_id uuid NOT NULL,
+  status text NOT NULL DEFAULT 'accepted' CHECK (status IN ('accepted', 'claimed', 'completed', 'failed')),
+  claimed_at timestamptz,
+  completed_at timestamptz,
+  completion_error text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tab_id, target_project_id)
+);
+
 DO $$
 DECLARE table_name text;
 BEGIN
   FOREACH table_name IN ARRAY ARRAY[
     'proactive_preferences', 'proactive_tabs', 'proactive_tab_evidence',
     'proactive_tab_feedback', 'proactive_user_memory', 'proactive_signal_batches',
-    'proactive_signal_outbox', 'proactive_tab_evaluations'
+    'proactive_signal_outbox', 'proactive_tab_evaluations', 'proactive_batch_evidence',
+    'proactive_patterns', 'proactive_execution_grants'
   ]
   LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', table_name);
@@ -225,7 +277,7 @@ BEGIN
     WHEN v_signal_type IN ('USER_MESSAGE', 'EXPLICIT_MONITOR_REQUESTED', 'TAB_FEEDBACK_RECORDED') THEN 'user_intent'
     WHEN v_signal_type IN (
       'TASK_RESULT', 'AGENT_RESULT', 'TASK_FAILED', 'ARTIFACT_CREATED',
-      'ARTIFACT_UPDATED', 'PROJECT_STATE_CHANGED'
+      'ARTIFACT_UPDATED', 'PROJECT_STATE_CHANGED', 'TYPED_FINDING'
     ) THEN 'project_activity'
     ELSE 'other'
   END;
@@ -285,7 +337,7 @@ BEGIN
 
   SELECT id INTO v_batch_id
   FROM public.proactive_signal_batches
-  WHERE status = 'ready'
+  WHERE status = 'ready' AND ready_at <= now()
   ORDER BY ready_at, first_signal_at
   FOR UPDATE SKIP LOCKED
   LIMIT 1;
@@ -317,7 +369,12 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.proactive_complete_batch(p_batch_id uuid, p_proposal jsonb)
+DROP FUNCTION IF EXISTS public.proactive_complete_batch(uuid, jsonb);
+CREATE OR REPLACE FUNCTION public.proactive_complete_batch(
+  p_batch_id uuid,
+  p_proposal jsonb,
+  p_default_enabled boolean DEFAULT false
+)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   v_batch public.proactive_signal_batches;
@@ -327,6 +384,10 @@ DECLARE
   v_target_project_id uuid;
   v_linked_project_ids uuid[] := '{}';
   v_evidence jsonb;
+  v_kind text;
+  v_dedupe_key text;
+  v_recurrence_key text;
+  v_preferences public.proactive_preferences;
   v_decision text := 'applied';
   v_reason text;
 BEGIN
@@ -389,6 +450,10 @@ BEGIN
       RAISE EXCEPTION 'existing_project requires a target project';
     END IF;
 
+    SELECT * INTO v_preferences FROM public.proactive_preferences
+    WHERE user_id = v_batch.user_id
+      AND tenant_id IS NOT DISTINCT FROM v_batch.tenant_id;
+
     IF v_action = 'open_tab' THEN
       IF v_tab_id IS NOT NULL
         OR COALESCE(length(btrim(p_proposal->>'hypothesis')), 0) = 0
@@ -397,6 +462,73 @@ BEGIN
           'structured_finding'
         ) THEN
         RAISE EXCEPTION 'open_tab requires a supported kind and hypothesis and no tab_id';
+      END IF;
+      v_kind := p_proposal->>'kind';
+      IF jsonb_array_length(COALESCE(p_proposal->'evidence_refs', '[]')) = 0 THEN
+        RAISE EXCEPTION 'open_tab requires source-backed evidence';
+      END IF;
+      IF v_kind = 'explicit_monitor' THEN
+        SELECT md5('explicit_monitor:' || signal.source_event_id)
+        INTO v_dedupe_key
+        FROM public.proactive_signal_outbox signal
+        WHERE signal.batch_id = v_batch.id
+          AND signal.signal_type = 'EXPLICIT_MONITOR_REQUESTED'
+          AND COALESCE(signal.payload->'monitor'->>'condition_summary', '') <> ''
+          AND COALESCE(signal.payload->'monitor'->>'review_at', '') <> ''
+          AND COALESCE(signal.payload->'monitor'->>'expires_at', '') <> ''
+        ORDER BY signal.created_at LIMIT 1;
+        IF v_dedupe_key IS NULL THEN RAISE EXCEPTION 'explicit monitor lacks trusted condition and timing'; END IF;
+      ELSIF v_kind = 'artifact_readiness' THEN
+        SELECT md5('artifact_readiness:' || COALESCE(v_batch.project_id::text, '') || ':' || signal.payload->>'artifact_id')
+        INTO v_dedupe_key
+        FROM public.proactive_signal_outbox signal
+        WHERE signal.batch_id = v_batch.id
+          AND signal.signal_type IN ('ARTIFACT_CREATED', 'ARTIFACT_UPDATED')
+          AND COALESCE(signal.payload->>'artifact_id', '') <> ''
+        ORDER BY signal.created_at DESC LIMIT 1;
+        IF v_dedupe_key IS NULL OR NOT EXISTS (
+          SELECT 1 FROM public.proactive_signal_outbox signal
+          WHERE signal.batch_id = v_batch.id
+            AND signal.signal_type IN ('PROJECT_STATE_CHANGED', 'TASK_RESULT', 'AGENT_RESULT')
+        ) THEN RAISE EXCEPTION 'artifact readiness requires current state and artifact evidence'; END IF;
+      ELSIF v_kind = 'structured_finding' THEN
+        SELECT md5('structured_finding:' || signal.source_event_id)
+        INTO v_dedupe_key
+        FROM public.proactive_signal_outbox signal
+        WHERE signal.batch_id = v_batch.id
+          AND signal.signal_type = 'TYPED_FINDING'
+          AND COALESCE(signal.payload->>'severity', '') IN ('low', 'medium', 'high', 'critical')
+          AND COALESCE((signal.payload->>'confidence')::numeric, -1) BETWEEN 0 AND 1
+          AND COALESCE(signal.payload->>'safe_follow_up', '') <> ''
+          AND jsonb_array_length(signal.source_refs) > 0
+        ORDER BY signal.created_at LIMIT 1;
+        IF v_dedupe_key IS NULL THEN RAISE EXCEPTION 'structured finding lacks trusted producer fields'; END IF;
+      ELSE
+        SELECT signal.payload->>'recurrence_key' INTO v_recurrence_key
+        FROM public.proactive_signal_outbox signal
+        WHERE signal.batch_id = v_batch.id
+          AND signal.signal_type IN ('TASK_RESULT', 'AGENT_RESULT')
+          AND COALESCE(signal.payload->>'recurrence_key', '') <> ''
+        ORDER BY signal.created_at DESC LIMIT 1;
+        IF v_recurrence_key IS NULL OR (
+          SELECT count(*) FROM public.proactive_signal_outbox signal
+          WHERE signal.user_id = v_batch.user_id
+            AND signal.signal_type IN ('TASK_RESULT', 'AGENT_RESULT')
+            AND signal.payload->>'recurrence_key' = v_recurrence_key
+            AND signal.created_at >= now() - interval '120 days'
+        ) < 3 THEN RAISE EXCEPTION 'recurring work lacks three comparable trusted outcomes'; END IF;
+        IF COALESCE(v_preferences.category_mutes->>'recurring_work', 'false') = 'true' THEN
+          RAISE EXCEPTION 'recurring work is muted';
+        END IF;
+        IF v_preferences.category_cooldowns ? 'recurring_work'
+          AND (v_preferences.category_cooldowns->>'recurring_work')::timestamptz > now() THEN
+          RAISE EXCEPTION 'recurring work is in cooldown';
+        END IF;
+        v_dedupe_key := md5('recurring_work:' || v_recurrence_key);
+        INSERT INTO public.proactive_patterns (user_id, tenant_id, kind, fingerprint, summary, status, occurrence_count, last_observed_at, next_review_at)
+        VALUES (v_batch.user_id, v_batch.tenant_id, 'recurring_work', v_recurrence_key, '', 'candidate', 3, now(), now() + interval '30 days')
+        ON CONFLICT (user_id, tenant_id, kind, fingerprint) DO UPDATE
+          SET occurrence_count = GREATEST(public.proactive_patterns.occurrence_count, 3), last_observed_at = now(), updated_at = now();
       END IF;
       INSERT INTO public.proactive_tabs (
         user_id, tenant_id, origin_project_id, linked_project_ids, kind, hypothesis,
@@ -412,11 +544,7 @@ BEGIN
         COALESCE(p_proposal->>'evidence_strength', 'tentative'),
         COALESCE(p_proposal->>'attention_level', 'normal'),
         COALESCE(p_proposal->>'surface_policy', 'watch_quietly'),
-        md5(
-          lower(p_proposal->>'kind') || ':' ||
-          regexp_replace(lower(btrim(p_proposal->>'hypothesis')), '\\s+', ' ', 'g') || ':' ||
-          COALESCE(v_batch.project_id::text, '')
-        ),
+        v_dedupe_key,
         NULLIF(p_proposal->>'next_evaluation_at', '')::timestamptz,
         NULLIF(p_proposal->>'expires_at', '')::timestamptz
       ) ON CONFLICT (user_id, dedupe_key)
@@ -489,6 +617,18 @@ BEGIN
         ) THEN
           RAISE EXCEPTION 'only evidenced watching tabs may become ready';
         END IF;
+        IF COALESCE(v_preferences.enabled, p_default_enabled) IS NOT TRUE
+          OR COALESCE(v_preferences.category_mutes->>v_tab.kind, 'false') = 'true'
+          OR (v_preferences.category_cooldowns ? v_tab.kind
+              AND (v_preferences.category_cooldowns->>v_tab.kind)::timestamptz > now())
+          OR COALESCE(v_tab.recommended_action, '') = ''
+          OR (v_tab.evidence_strength = 'tentative')
+          OR (v_tab.evidence_strength = 'corroborated' AND v_tab.attention_level NOT IN ('high', 'urgent'))
+          OR (SELECT count(*) FROM public.proactive_tabs ready_tab
+              WHERE ready_tab.user_id = v_tab.user_id AND ready_tab.deleted_at IS NULL
+                AND ready_tab.status = 'ready') >= COALESCE(v_preferences.max_surfaced_tabs, 3) THEN
+          RAISE EXCEPTION 'tab does not meet deterministic ready policy';
+        END IF;
         UPDATE public.proactive_tabs
         SET status = 'ready', updated_at = now()
         WHERE id = v_tab.id
@@ -536,6 +676,12 @@ BEGIN
           SELECT 1 FROM public.proactive_signal_outbox signal
           WHERE signal.batch_id = v_batch.id
             AND signal.source_refs @> jsonb_build_array(v_evidence->'source_ref')
+        ) AND NOT EXISTS (
+          SELECT 1 FROM public.proactive_batch_evidence evidence
+          WHERE evidence.batch_id = v_batch.id
+            AND evidence.evidence_kind = btrim(v_evidence->>'evidence_kind')
+            AND evidence.evidence_id = btrim(v_evidence->>'evidence_id')
+            AND evidence.source_ref = v_evidence->'source_ref'
         ) THEN
         RAISE EXCEPTION 'evidence is not accessible from this signal batch';
       END IF;
@@ -580,6 +726,96 @@ BEGIN
 END;
 $$;
 
+-- Browser delivery gets only currently actionable Tabs. This is deliberately
+-- separate from the wider Meridian projection so watching state stays quiet.
+CREATE OR REPLACE FUNCTION public.proactive_get_ready_tabs(
+  p_user_id uuid,
+  p_tenant_id uuid,
+  p_project_id uuid DEFAULT NULL,
+  p_limit integer DEFAULT 20
+)
+RETURNS jsonb
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT jsonb_build_object('tabs', COALESCE((
+    SELECT jsonb_agg(tab_row.payload ORDER BY tab_row.attention_rank, tab_row.updated_at DESC, tab_row.id)
+    FROM (
+      SELECT
+        tab.id,
+        tab.updated_at,
+        CASE tab.attention_level
+          WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4
+        END AS attention_rank,
+        jsonb_build_object(
+          'tab_id', tab.id,
+          'hypothesis', tab.hypothesis,
+          'recommended_action', tab.recommended_action,
+          'attention_level', tab.attention_level,
+          'evidence_strength', tab.evidence_strength,
+          'origin_project_id', tab.origin_project_id,
+          'linked_project_ids', tab.linked_project_ids,
+          'updated_at', tab.updated_at,
+          'source_refs', COALESCE((
+            SELECT jsonb_agg(jsonb_build_object(
+              'evidence_kind', evidence.evidence_kind,
+              'evidence_id', evidence.evidence_id,
+              'relationship', evidence.relationship
+            ) ORDER BY evidence.captured_at DESC, evidence.id)
+            FROM (
+              SELECT evidence.evidence_kind, evidence.evidence_id, evidence.relationship,
+                evidence.captured_at, evidence.id
+              FROM public.proactive_tab_evidence AS evidence
+              WHERE evidence.tab_id = tab.id
+              ORDER BY evidence.captured_at DESC, evidence.id LIMIT 3
+            ) AS evidence
+          ), '[]'::jsonb)
+        ) AS payload
+      FROM public.proactive_tabs AS tab
+      WHERE tab.user_id = p_user_id
+        AND tab.tenant_id IS NOT DISTINCT FROM p_tenant_id
+        AND tab.status = 'ready'
+        AND tab.recommended_target = 'existing_project'
+        AND tab.target_project_id IS NOT NULL
+        AND tab.deleted_at IS NULL
+        AND (tab.expires_at IS NULL OR tab.expires_at > now())
+        AND (p_project_id IS NULL OR tab.origin_project_id = p_project_id
+          OR tab.target_project_id = p_project_id OR p_project_id = ANY(tab.linked_project_ids))
+      ORDER BY
+        CASE tab.attention_level
+          WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4
+        END,
+        tab.updated_at DESC, tab.id
+      LIMIT GREATEST(1, LEAST(COALESCE(p_limit, 20), 20))
+    ) AS tab_row
+  ), '[]'::jsonb));
+$$;
+
+-- The browser is intentionally not an authority for the target project.
+CREATE OR REPLACE FUNCTION public.proactive_accept_displayed_ready_tab(
+  p_user_id uuid, p_tenant_id uuid, p_tab_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE v_target_project_id uuid;
+BEGIN
+  SELECT target_project_id INTO v_target_project_id
+  FROM public.proactive_tabs
+  WHERE id = p_tab_id AND user_id = p_user_id
+    AND tenant_id IS NOT DISTINCT FROM p_tenant_id
+    AND status IN ('ready', 'accepted') AND deleted_at IS NULL
+    AND (expires_at IS NULL OR expires_at > now());
+  IF v_target_project_id IS NULL THEN RAISE EXCEPTION 'ready tab not found'; END IF;
+  RETURN public.proactive_accept_ready_tab(
+    p_user_id, p_tenant_id, p_tab_id, v_target_project_id
+  );
+END;
+$$;
+
 CREATE OR REPLACE FUNCTION public.proactive_fail_batch(p_batch_id uuid, p_error text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
@@ -596,6 +832,40 @@ BEGIN
   SET status = 'failed'
   WHERE batch_id = p_batch_id AND status = 'processing';
   RETURN to_jsonb(v_batch);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.proactive_record_batch_evidence(p_batch_id uuid, p_evidence jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_batch public.proactive_signal_batches; v_item jsonb;
+BEGIN
+  SELECT * INTO v_batch FROM public.proactive_signal_batches
+  WHERE id = p_batch_id AND status = 'processing';
+  IF NOT FOUND OR jsonb_typeof(p_evidence) <> 'array' THEN RAISE EXCEPTION 'invalid processing batch evidence'; END IF;
+  FOR v_item IN SELECT value FROM jsonb_array_elements(p_evidence) LOOP
+    INSERT INTO public.proactive_batch_evidence (batch_id, user_id, tenant_id, evidence_kind, evidence_id, source_ref)
+    VALUES (v_batch.id, v_batch.user_id, v_batch.tenant_id, btrim(v_item->>'evidence_kind'), btrim(v_item->>'evidence_id'), v_item->'source_ref')
+    ON CONFLICT (batch_id, evidence_kind, evidence_id) DO NOTHING;
+  END LOOP;
+  RETURN jsonb_build_object('batch_id', v_batch.id, 'recorded', jsonb_array_length(p_evidence));
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.proactive_retry_or_fail_batch(p_batch_id uuid, p_error text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_batch public.proactive_signal_batches; v_delay interval;
+BEGIN
+  SELECT * INTO v_batch FROM public.proactive_signal_batches WHERE id = p_batch_id AND status = 'processing' FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'processing signal batch not found'; END IF;
+  IF v_batch.attempts >= 4 THEN
+    UPDATE public.proactive_signal_outbox SET status = 'failed' WHERE batch_id = v_batch.id AND status = 'processing';
+    UPDATE public.proactive_signal_batches SET status = 'failed', last_error = p_error WHERE id = v_batch.id RETURNING * INTO v_batch;
+  ELSE
+    v_delay := CASE v_batch.attempts WHEN 1 THEN interval '1 minute' WHEN 2 THEN interval '5 minutes' ELSE interval '30 minutes' END;
+    UPDATE public.proactive_signal_outbox SET status = 'queued' WHERE batch_id = v_batch.id AND status = 'processing';
+    UPDATE public.proactive_signal_batches SET status = 'ready', ready_at = now() + v_delay, last_error = p_error WHERE id = v_batch.id RETURNING * INTO v_batch;
+  END IF;
+  RETURN jsonb_build_object('id', v_batch.id, 'status', v_batch.status, 'attempts', v_batch.attempts);
 END;
 $$;
 
@@ -705,14 +975,174 @@ AS $$
   );
 $$;
 
+-- A separate ready-only view prevents Master planning from receiving quiet or
+-- stale lifecycle state used by workspace projections.
+CREATE OR REPLACE FUNCTION public.proactive_get_master_tab_context(
+  p_user_id uuid,
+  p_tenant_id uuid,
+  p_project_id uuid,
+  p_limit integer DEFAULT 3
+)
+RETURNS jsonb
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT jsonb_build_object(
+    'project_id', p_project_id,
+    'tabs', COALESCE((
+      SELECT jsonb_agg(tab_row.payload ORDER BY tab_row.attention_rank, tab_row.updated_at DESC, tab_row.id)
+      FROM (
+        SELECT
+          tab.id,
+          tab.updated_at,
+          CASE tab.attention_level
+            WHEN 'urgent' THEN 1
+            WHEN 'high' THEN 2
+            WHEN 'normal' THEN 3
+            ELSE 4
+          END AS attention_rank,
+          jsonb_build_object(
+            'tab_id', tab.id,
+            'hypothesis', tab.hypothesis,
+            'status', tab.status,
+            'recommended_action', tab.recommended_action,
+            'attention_level', tab.attention_level,
+            'evidence_strength', tab.evidence_strength,
+            'linked_project_ids', tab.linked_project_ids,
+            'source_refs', COALESCE((
+              SELECT jsonb_agg(jsonb_build_object(
+                'evidence_kind', evidence.evidence_kind,
+                'evidence_id', evidence.evidence_id,
+                'relationship', evidence.relationship
+              ) ORDER BY evidence.captured_at DESC, evidence.id)
+              FROM (
+                SELECT evidence_kind, evidence_id, relationship, captured_at, id
+                FROM public.proactive_tab_evidence
+                WHERE tab_id = tab.id
+                ORDER BY captured_at DESC, id
+                LIMIT 3
+              ) AS evidence
+            ), '[]'::jsonb)
+          ) AS payload
+        FROM public.proactive_tabs AS tab
+        WHERE tab.user_id = p_user_id
+          AND tab.tenant_id IS NOT DISTINCT FROM p_tenant_id
+          AND tab.deleted_at IS NULL
+          AND tab.status = 'ready'
+          AND (tab.expires_at IS NULL OR tab.expires_at > now())
+          AND (
+            tab.origin_project_id = p_project_id
+            OR tab.target_project_id = p_project_id
+            OR p_project_id = ANY(tab.linked_project_ids)
+          )
+        ORDER BY
+          CASE tab.attention_level
+            WHEN 'urgent' THEN 1
+            WHEN 'high' THEN 2
+            WHEN 'normal' THEN 3
+            ELSE 4
+          END,
+          tab.updated_at DESC,
+          tab.id
+        LIMIT GREATEST(1, LEAST(COALESCE(p_limit, 3), 3))
+      ) AS tab_row
+    ), '[]'::jsonb)
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.proactive_accept_ready_tab(
+  p_user_id uuid, p_tenant_id uuid, p_tab_id uuid, p_target_project_id uuid
+)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_tab public.proactive_tabs; v_grant public.proactive_execution_grants;
+BEGIN
+  SELECT * INTO v_tab FROM public.proactive_tabs
+  WHERE id = p_tab_id AND user_id = p_user_id AND tenant_id IS NOT DISTINCT FROM p_tenant_id
+    AND status IN ('ready', 'accepted') AND deleted_at IS NULL AND (expires_at IS NULL OR expires_at > now())
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ready tab not found'; END IF;
+  IF v_tab.recommended_target <> 'existing_project' OR v_tab.target_project_id IS DISTINCT FROM p_target_project_id THEN
+    RAISE EXCEPTION 'acceptance target does not match the ready tab';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.meridian_threads thread
+    WHERE thread.meridian_project_id = p_target_project_id AND thread.user_id = p_user_id) THEN
+    RAISE EXCEPTION 'target project is outside the authenticated user scope';
+  END IF;
+  INSERT INTO public.proactive_execution_grants (tab_id, user_id, tenant_id, target_project_id)
+  VALUES (v_tab.id, p_user_id, p_tenant_id, p_target_project_id)
+  ON CONFLICT (tab_id, target_project_id) DO UPDATE SET updated_at = now()
+  RETURNING * INTO v_grant;
+  UPDATE public.proactive_tabs SET status = 'accepted', updated_at = now() WHERE id = v_tab.id;
+  INSERT INTO public.proactive_tab_feedback (tab_id, user_id, event_type, target_project_id, metadata)
+  SELECT v_tab.id, p_user_id, 'accepted', p_target_project_id, jsonb_build_object('execution_grant_id', v_grant.id)
+  WHERE NOT EXISTS (SELECT 1 FROM public.proactive_tab_feedback feedback
+    WHERE feedback.tab_id = v_tab.id AND feedback.event_type = 'accepted' AND feedback.target_project_id = p_target_project_id);
+  RETURN jsonb_build_object('grant_id', v_grant.id, 'tab_id', v_tab.id, 'target_project_id', p_target_project_id, 'status', v_grant.status);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.proactive_claim_execution_grant(p_grant_id uuid, p_project_id uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_grant public.proactive_execution_grants; v_tab public.proactive_tabs;
+BEGIN
+  SELECT * INTO v_grant FROM public.proactive_execution_grants
+  WHERE id = p_grant_id AND target_project_id = p_project_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'execution grant is not available to this project'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.meridian_threads thread
+    WHERE thread.meridian_project_id = p_project_id AND thread.user_id = v_grant.user_id) THEN
+    RAISE EXCEPTION 'execution grant project ownership is invalid';
+  END IF;
+  IF v_grant.status IN ('completed', 'failed') THEN
+    RETURN jsonb_build_object('grant_id', v_grant.id, 'status', v_grant.status);
+  END IF;
+  UPDATE public.proactive_execution_grants SET status = 'claimed', claimed_at = COALESCE(claimed_at, now()), updated_at = now()
+  WHERE id = v_grant.id RETURNING * INTO v_grant;
+  SELECT * INTO v_tab FROM public.proactive_tabs WHERE id = v_grant.tab_id;
+  RETURN jsonb_build_object('grant_id', v_grant.id, 'tab_id', v_tab.id, 'status', v_grant.status,
+    'task_id', 'proactive-' || v_grant.id::text,
+    'instruction', v_tab.recommended_action, 'objective', v_tab.hypothesis,
+    'evidence_refs', COALESCE((SELECT jsonb_agg(jsonb_build_object('kind', evidence.evidence_kind, 'id', evidence.evidence_id))
+      FROM public.proactive_tab_evidence evidence WHERE evidence.tab_id = v_tab.id), '[]'::jsonb));
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.proactive_complete_execution_grant(
+  p_grant_id uuid, p_project_id uuid, p_success boolean, p_error text DEFAULT NULL
+)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_grant public.proactive_execution_grants;
+BEGIN
+  UPDATE public.proactive_execution_grants
+  SET status = CASE WHEN p_success THEN 'completed' ELSE 'failed' END,
+      completed_at = now(), completion_error = CASE WHEN p_success THEN NULL ELSE NULLIF(left(p_error, 2000), '') END,
+      updated_at = now()
+  WHERE id = p_grant_id AND target_project_id = p_project_id AND status IN ('accepted', 'claimed')
+  RETURNING * INTO v_grant;
+  IF NOT FOUND THEN
+    SELECT * INTO v_grant FROM public.proactive_execution_grants WHERE id = p_grant_id AND target_project_id = p_project_id;
+    IF NOT FOUND THEN RAISE EXCEPTION 'execution grant is not available to this project'; END IF;
+  END IF;
+  RETURN jsonb_build_object('grant_id', v_grant.id, 'status', v_grant.status);
+END;
+$$;
+
 REVOKE ALL ON FUNCTION
   public.proactive_get_processing_batch(uuid),
   public.proactive_enqueue_signal(jsonb),
   public.proactive_take_next_batch(),
   public.proactive_requeue_processing_batches(),
-  public.proactive_complete_batch(uuid, jsonb),
+  public.proactive_complete_batch(uuid, jsonb, boolean),
   public.proactive_fail_batch(uuid, text),
-  public.proactive_get_project_projection(uuid, uuid, uuid, integer)
+  public.proactive_record_batch_evidence(uuid, jsonb),
+  public.proactive_retry_or_fail_batch(uuid, text),
+  public.proactive_get_project_projection(uuid, uuid, uuid, integer),
+  public.proactive_get_master_tab_context(uuid, uuid, uuid, integer),
+  public.proactive_get_ready_tabs(uuid, uuid, uuid, integer),
+  public.proactive_accept_ready_tab(uuid, uuid, uuid, uuid),
+  public.proactive_accept_displayed_ready_tab(uuid, uuid, uuid),
+  public.proactive_claim_execution_grant(uuid, uuid),
+  public.proactive_complete_execution_grant(uuid, uuid, boolean, text)
 FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION
@@ -720,7 +1150,15 @@ GRANT EXECUTE ON FUNCTION
   public.proactive_enqueue_signal(jsonb),
   public.proactive_take_next_batch(),
   public.proactive_requeue_processing_batches(),
-  public.proactive_complete_batch(uuid, jsonb),
+  public.proactive_complete_batch(uuid, jsonb, boolean),
   public.proactive_fail_batch(uuid, text),
-  public.proactive_get_project_projection(uuid, uuid, uuid, integer)
+  public.proactive_record_batch_evidence(uuid, jsonb),
+  public.proactive_retry_or_fail_batch(uuid, text),
+  public.proactive_get_project_projection(uuid, uuid, uuid, integer),
+  public.proactive_get_master_tab_context(uuid, uuid, uuid, integer),
+  public.proactive_get_ready_tabs(uuid, uuid, uuid, integer),
+  public.proactive_accept_ready_tab(uuid, uuid, uuid, uuid),
+  public.proactive_accept_displayed_ready_tab(uuid, uuid, uuid),
+  public.proactive_claim_execution_grant(uuid, uuid),
+  public.proactive_complete_execution_grant(uuid, uuid, boolean, text)
 TO service_role;

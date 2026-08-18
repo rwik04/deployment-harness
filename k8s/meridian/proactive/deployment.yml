@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: meridian-proactive-worker
+  namespace: meridian
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: meridian-proactive-worker
+  template:
+    metadata:
+      labels:
+        app: meridian-proactive-worker
+    spec:
+      serviceAccountName: meridian-proactive-worker
+      containers:
+        - name: proactive-worker
+          image: meridian-worker:latest
+          command: ["uv", "run", "python", "-m", "proactive.main"]
+          env:
+            - name: PROACTIVE_AGENT_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: meridian-secrets
+                  key: PROACTIVE_AGENT_API_KEY
+            - name: AGENTS_BACKEND_URL
+              value: "http://agents-backend-service.agents-backend.svc.cluster.local:8000"
+            - name: LLM_PROVIDER
+              value: "bedrock"
+            - name: LLM_MODEL
+              value: "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+            - name: PROACTIVE_POLL_SECONDS
+              value: "15"
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 1Gi}

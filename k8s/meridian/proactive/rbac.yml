@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: meridian-proactive-worker
+  namespace: meridian
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::548772673111:role/bedrock-invoke-finaiance-cluster
