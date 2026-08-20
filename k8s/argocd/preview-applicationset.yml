@@ -178,7 +178,24 @@ spec:
           selfHeal: true
         syncOptions:
           - CreateNamespace=true
-          - ServerSideApply=true
+          # NO ServerSideApply here, deliberately. This ArgoCD is v2.13.2
+          # against Kubernetes v1.36, and SSA's structured-merge diff fails on
+          # a Deployment status field newer than ArgoCD's bundled schema:
+          #
+          #   error calculating structured merge diff:
+          #   .status.terminatingReplicas: field not declared in schema
+          #
+          # The app then sits at sync=Unknown and auto-sync never applies
+          # anything. preview-shared never hit it because it contains no
+          # Deployments; a preview has eleven.
+          #
+          # Client-side apply is fine here: the largest resource in a preview is
+          # ~7KB against the 262144-byte annotation limit. preview-shared keeps
+          # ServerSideApply because its postgres-app-schemas ConfigMap is 345KB
+          # and genuinely needs it.
+          #
+          # The real fix is upgrading ArgoCD to match the cluster; this keeps
+          # previews working until then.
           - RespectIgnoreDifferences=true
         retry:
           limit: 5
