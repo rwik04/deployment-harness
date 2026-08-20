@@ -56,6 +56,7 @@ resources:
   # One SA replacing the four identically-named copies the bases ship.
   - bedrock-serviceaccount.yml
   - provision-job.yml
+  - provision-secret.yml
   - ingress.yml
   - quota.yml
 
@@ -775,10 +776,23 @@ replacements:
       - select: { kind: Deployment, name: agents-backend }
         fieldPaths: ["spec.template.spec.containers.[name=agents-backend].env.[name=POSTGRES_DB].value"]
 
+  # The provisioning hook gets its values baked in at build time, so it needs
+  # no ConfigMap at runtime.
+  - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_NUMBER }
+    targets:
+      - select: { kind: Job, name: preview-provision }
+        fieldPaths: ["spec.template.spec.containers.[name=provision].env.[name=PR_NUMBER].value"]
+  - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_DATABASE }
+    targets:
+      - select: { kind: Job, name: preview-provision }
+        fieldPaths: ["spec.template.spec.containers.[name=provision].env.[name=PR_DATABASE].value"]
+
   - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_PREFIX }
     targets:
       - select: { kind: Deployment, name: agents-backend }
         fieldPaths: ["spec.template.spec.containers.[name=agents-backend].env.[name=QDRANT_COLLECTION_PREFIX].value"]
+      - select: { kind: Job, name: preview-provision }
+        fieldPaths: ["spec.template.spec.containers.[name=provision].env.[name=PR_PREFIX].value"]
 
   - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_SUPABASE_URL }
     targets:

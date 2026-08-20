@@ -62,11 +62,22 @@ spec:
             - name: PGPASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: supabase-secrets
+                  # Its own PreSync-hook credential (provision-secret.yml), not
+                  # the main supabase-secrets — that one is created by the very
+                  # sync this hook gates.
+                  name: preview-provision-db
                   key: POSTGRES_PASSWORD
-          envFrom:
-            - configMapRef:
-                name: preview-params
+            # Literal values rather than `envFrom: preview-params`. That
+            # ConfigMap is an ordinary resource of the MAIN sync, so a PreSync
+            # hook reading it fails with `configmap "preview-params" not found`.
+            # kustomize `replacements` fill these in at build time, leaving the
+            # hook with no runtime dependency on anything the sync creates.
+            - name: PR_NUMBER
+              value: PLACEHOLDER_NUMBER
+            - name: PR_DATABASE
+              value: PLACEHOLDER_DB
+            - name: PR_PREFIX
+              value: PLACEHOLDER_PREFIX
           command:
             - sh
             - -euc
