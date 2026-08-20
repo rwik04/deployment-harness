@@ -51,6 +51,24 @@ patches:
         path: /spec/secretStoreRef/name
         value: preview-supabase-secret-store
 
+  # PreSync -> PostSync. This is the deadlock clusters/README.md documents:
+  # supabase-db-migration is a PreSync hook that waits for supabase-db:5432,
+  # but the StatefulSet serving 5432 is created by the very sync the hook
+  # gates. On an existing cluster the database is already there so PreSync is
+  # harmless; on a fresh one it hangs forever, which is exactly what happened
+  # on this tier's first bootstrap.
+  #
+  # PostSync runs the same Job after the StatefulSet is up and healthy, which
+  # is the order the Job actually needs. Production is untouched — this patch
+  # lives only in the preview overlay.
+  - target:
+      kind: Job
+      name: supabase-db-migration
+    patch: |-
+      - op: replace
+        path: /metadata/annotations/argocd.argoproj.io~1hook
+        value: PostSync
+
   # The app-schema migration is a PreSync hook whose initContainer blocks on
   # `http://auth:9999/health` — GoTrue, which by design does not exist in this
   # tier. It would wait forever and wedge the sync. The same SQL is applied by

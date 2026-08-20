@@ -16,11 +16,32 @@ namespace: preview-shared
 
 resources:
   - ../../../k8s/meridian/db
+  # db-meridian reads meridian-secrets, which only exists if this comes along.
+  # Missing it is why the StatefulSet sat in CreateContainerConfigError.
+  - ../../../k8s/meridian/secret-store
 
 components:
   - ../components/preview-placement
 
 patches:
+  # Cluster-scoped: preview-shared/secret-stores owns the preview copy.
+  - target:
+      kind: ClusterSecretStore
+      name: meridian-secret-store
+    patch: |-
+      $patch: delete
+      apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      metadata:
+        name: meridian-secret-store
+  - target:
+      kind: ExternalSecret
+      name: meridian-external-secret
+    patch: |-
+      - op: replace
+        path: /spec/secretStoreRef/name
+        value: preview-meridian-secret-store
+
   - target:
       kind: StatefulSet
       name: db-meridian

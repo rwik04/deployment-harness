@@ -1,0 +1,8 @@
+# Own kustomize root so overlays can reference it as a directory — kustomize
+# refuses a bare file outside the referencing overlay. Same reason as
+# k8s/supabase/secret-store/.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - secret-store.yml
