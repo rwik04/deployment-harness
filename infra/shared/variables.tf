@@ -66,9 +66,18 @@ variable "static_site_price_class" {
 }
 
 variable "github_preview_repositories" {
-  description = "GitHub repositories whose pull_request workflows may assume the preview ECR-push role. Full org/repo, no wildcards — this is the only thing standing between a PR in any repo and push access to production image repositories."
+  description = "GitHub repositories whose pull_request workflows may assume the preview ECR-push role. Full org/repo, no wildcards — this is the only thing standing between a PR in any repo and push access to production image repositories. Casing must match the OIDC `sub` claim exactly: the org is lowercase `finaiance` and repository names keep their own casing (Dash, Flash)."
   type        = list(string)
-  default     = ["FinAIance/finaiance-iac"]
+  default = [
+    "finaiance/agents_backend",
+    "finaiance/agents_ui",
+    "finaiance/Dash",
+    "finaiance/Flash",
+    "finaiance/querier",
+    "finaiance/deep-research",
+    "finaiance/knowledge",
+    "finaiance/meridian",
+  ]
 }
 
 variable "github_preview_services" {
