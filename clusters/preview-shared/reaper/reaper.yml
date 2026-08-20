@@ -96,8 +96,6 @@ spec:
                   value: "60"
                 - name: GITHUB_OWNER
                   value: FinAIance
-                - name: GITHUB_REPO
-                  value: finaiance-iac
                 - name: GITHUB_TOKEN
                   valueFrom:
                     secretKeyRef:
@@ -116,25 +114,30 @@ spec:
 
                   apps=$(k "/apis/argoproj.io/v1alpha1/namespaces/argocd/applications?labelSelector=preview.finaiance.com/pr")
                   now=$(date -u +%s)
-                  live=0
                   : > /state/live_prs
 
-                  echo "$apps" | jq -r '.items[]? | "\(.metadata.labels["preview.finaiance.com/pr"]) \(.metadata.creationTimestamp)"' |
-                  while read -r pr created; do
-                    [ -n "$pr" ] || continue
+                  # Previews span eight repositories, so the repo label decides
+                  # which GitHub repository to unlabel — and the database slug,
+                  # since PR #12 in dash and PR #12 in flash are different
+                  # environments with different databases.
+                  echo "$apps" | jq -r '.items[]? | "\(.metadata.labels["preview.finaiance.com/pr"]) \(.metadata.labels["preview.finaiance.com/repo"]) \(.metadata.creationTimestamp)"' |
+                  while read -r pr repo created; do
+                    [ -n "$pr" ] && [ -n "$repo" ] || continue
                     age=$(( (now - $(date -u -d "$created" +%s 2>/dev/null || echo "$now")) / 60 ))
                     if [ "$age" -ge "$TTL_MINUTES" ]; then
-                      echo "PR #$pr expired (${age}m) — removing the preview label"
+                      echo "$repo#$pr expired (${age}m) — removing the preview label"
                       # Removing the label is the whole teardown. ArgoCD's
                       # generator stops matching and deletes the Application.
                       curl -sS -X DELETE \
                         -H "Authorization: Bearer $GITHUB_TOKEN" \
                         -H "Accept: application/vnd.github+json" \
-                        "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/issues/$pr/labels/preview" \
-                        >/dev/null || echo "WARN: could not unlabel PR #$pr"
+                        "https://api.github.com/repos/$GITHUB_OWNER/$repo/issues/$pr/labels/preview" \
+                        >/dev/null || echo "WARN: could not unlabel $repo#$pr"
                     else
-                      echo "PR #$pr live (${age}m)"
-                      echo "$pr" >> /state/live_prs
+                      echo "$repo#$pr live (${age}m)"
+                      # Written as the database suffix (hyphens -> underscores)
+                      # so the data reaper below can compare names directly.
+                      echo "$(echo "$repo" | tr '-' '_')_${pr}" >> /state/live_prs
                     fi
                   done
 
@@ -192,9 +195,10 @@ spec:
                      WHERE d.datname LIKE 'pr\\_%'" |
                   while IFS='|' read -r db comment; do
                     [ -n "$db" ] || continue
-                    pr=${db#pr_}
-                    if grep -qx "$pr" /state/live_prs 2>/dev/null; then
-                      echo "$db: PR still live — keeping"
+                    # Database names are pr_<repo_with_underscores>_<number>,
+                    # which is exactly what the previous stage wrote out.
+                    if grep -qx "${db#pr_}" /state/live_prs 2>/dev/null; then
+                      echo "$db: preview still live — keeping"
                       continue
                     fi
                     created=$(echo "$comment" | sed -n 's/.*created=\([0-9T:-]*Z\).*/\1/p')

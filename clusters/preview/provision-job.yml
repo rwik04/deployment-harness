@@ -109,7 +109,7 @@ spec:
               echo "==> clickhouse database"
               # ClickHouse isolates per PR by database, same as Postgres.
               wget -q -O- --post-data="CREATE DATABASE IF NOT EXISTS \`${PR_DATABASE}\`" \
-                "http://clickhouse.preview-shared.svc.cluster.local:8123/" || \
+                "http://clickhouse-service.preview-shared.svc.cluster.local:8123/" || \
                 echo "WARN: clickhouse provisioning failed (non-fatal)"
 
               # Qdrant/Typesense collections, the MinIO bucket and Redis keys

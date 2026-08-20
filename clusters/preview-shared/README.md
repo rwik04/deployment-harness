@@ -8,11 +8,13 @@ Nothing here is per-PR. Per-PR isolation happens *inside* these instances:
 
 | Service | Per-PR unit |
 |---|---|
-| `supabase-db` (Postgres 15.8) | a database — `CREATE DATABASE pr_<n> TEMPLATE preview_golden` |
+| `supabase-db` (Postgres 15.8) | a database — `CREATE DATABASE pr_<repo>_<n> TEMPLATE preview_golden` |
 | `clickhouse` | a database |
 | `qdrant` / `typesense` | a collection name prefix |
 | `minio` | a bucket |
 | `redis` | a key prefix (numbered DBs cap at 16) |
+| `memgraph` | **none** — Community has no multi-tenancy, so graph state is shared |
+| `db-meridian` | shared; meridian-api needs a Postgres and a per-PR one would mean a PVC per preview |
 
 ## Why only `supabase-db`, and not the Supabase stack
 
@@ -50,8 +52,8 @@ the latter blocks on `http://auth:9999/health`, which by design is not here.
 - **Volumes are test-sized**: 44Gi across the tier, against ~200Gi for the
   equivalent production volumes.
 
-Footprint: **0.61 CPU / 2.3Gi of requests**, which leaves most of a
-`m7g.2xlarge` for the previews themselves.
+Footprint: **0.73 CPU / 2.6Gi of requests** across eight datastores, leaving
+room for **4 concurrent previews** at 6.4Gi each on one `m7g.2xlarge`.
 
 ## `reaper/` — the TTL, and where the cost goes to zero
 
@@ -99,6 +101,26 @@ worth doing once here rather than per-PR:
 
 Any URL-bearing key must point at preview hostnames, not production ones.
 
+The `preview` environment's URL-bearing keys must use **short service names**,
+not the namespace-qualified FQDNs production uses. All eight services live in
+one namespace per preview, so `http://dash-service:8006` resolves to *that*
+preview, while production's `http://dash-service.dash.svc.cluster.local:8006`
+would reach production from inside it:
+
+| Key | Preview value |
+|---|---|
+| `DASH_SERVICE_URL` | `http://dash-service:8006` |
+| `QUERIER_SERVICE_URL` | `http://querier-service:8001` |
+| `FLASH_SERVICE_URL` | `http://flash-service:8007` |
+| `DEEP_RESEARCH_SERVICE_URL` | `http://deep-research-service:8003` |
+| `MERIDIAN_SERVICE_URL` | `http://meridian-api:8008` |
+| datastore hosts | `<svc>.preview-shared.svc.cluster.local` |
+
+Eleven further FQDNs are hardcoded in the deployments themselves rather than
+coming from Infisical, and are redirected by `clusters/preview/kustomization.yml`
+— see the note there. `knowledge` carries six of them, including the production
+Postgres.
+
 Four more, needed once before previews work end to end:
 
 | What | Where | Why |
@@ -106,7 +128,8 @@ Four more, needed once before previews work end to end:
 | `github-preview-token` secret (`token` key, PAT with `repo`) | `argocd` **and** `preview-shared` namespaces | the ApplicationSet reads PRs; the reaper removes labels |
 | Annotate `preview-reaper` SA | `terraform output preview_reaper_irsa_role_arn` | lets the reaper scale the node group and nothing else |
 | Set `role-to-assume` in the workflow | `terraform output github_actions_preview_role_arn` | CI pushes preview images without a long-lived key |
-| Decide which repo's PRs | `k8s/argocd/preview-applicationset.yml` | see the header comment there — currently wired to `finaiance-iac`, which is not where the app code lives |
+| Confirm the eight GitHub repo names | `k8s/argocd/preview-applicationset.yml` | the matrix `repo` values are as given; correct any that differ from the service name |
+| Allow cross-repo workflow reuse | this repo → Settings → Actions → Access | the eight callers use the reusable workflow here; without it each fails on an opaque 404 |
 
 ## `golden-template/` — the database previews are cloned from
 

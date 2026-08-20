@@ -74,5 +74,14 @@ variable "github_preview_repositories" {
 variable "github_preview_services" {
   description = "ECR repositories the preview workflow is allowed to push to. Keep it to the services a preview actually runs."
   type        = list(string)
-  default     = ["agents-backend", "agents-ui"]
+  default = [
+    "agents-ui",
+    "agents-backend",
+    "dash-service",
+    "flash-service",
+    "querier-service",
+    "deep-research",
+    "knowledge",
+    "meridian-api",
+  ]
 }

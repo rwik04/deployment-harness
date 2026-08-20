@@ -10,11 +10,14 @@ metadata:
   name: preview-quota
 spec:
   hard:
-    requests.cpu: "2"
-    requests.memory: 6Gi
-    limits.cpu: "8"
-    limits.memory: 12Gi
-    pods: "20"
+    # A full preview measures 1.57 cpu / 6.4Gi across 11 deployments, so these
+    # sit roughly 50% above the real figure — enough headroom for a service to
+    # grow, tight enough that a leak trips the quota before it trips the node.
+    requests.cpu: "3"
+    requests.memory: 10Gi
+    limits.cpu: "16"
+    limits.memory: 24Gi
+    pods: "40"
     persistentvolumeclaims: "0"   # previews are stateless; state lives in the shared tier
 
 ---

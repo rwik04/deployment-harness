@@ -1,37 +1,55 @@
-# Preview environments — the CI half.
+# Reusable preview-environment workflow.
 #
-# Kubernetes does the teardown; this workflow only ever does three things:
-# build the PR image, apply the `preview` label, and keep one comment updated.
+# Called by each of the eight application repositories rather than copied into
+# them — eight divergent copies of this is how the tag convention silently
+# drifts from k8s/argocd/preview-applicationset.yml and previews start failing
+# with ImagePullBackOff.
 #
-# The `preview` label IS the environment's lifetime. Adding it makes ArgoCD's
-# pullRequest generator create the Application; the reaper removes it after an
-# hour; re-adding it via the Regenerate link is the regenerate button. Nothing
-# in this workflow deletes anything.
+# Kubernetes does the teardown; this only ever does three things: build the PR
+# image, apply the `preview` label, and keep one comment updated. Nothing here
+# deletes anything — the label IS the environment's lifetime, and the reaper
+# removes it after an hour.
 #
-# NOTE: this repository has no other CI. Standing this up means creating the
-# OIDC role below and the `github-preview-token` secret in-cluster. See
-# clusters/preview-shared/README.md.
+# ── THE CALLER, in each app repo as .github/workflows/preview.yml ────────────
+#
+#   name: preview
+#   on:
+#     pull_request:
+#       types: [opened, synchronize, reopened, labeled]
+#   permissions:
+#     contents: read
+#     pull-requests: write
+#     id-token: write
+#   jobs:
+#     preview:
+#       uses: FinAIance/finaiance-iac/.github/workflows/preview.yml@main
+#       with:
+#         ecr_repository: dash-service     # NOTE: often differs from the repo
+#         build_context: .
+#       secrets: inherit
+#
+# For private repositories, Settings → Actions → "Access" on THIS repo must
+# allow the other repos to reuse its workflows, or every caller fails on a 404
+# that does not obviously say so.
 name: preview
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, labeled]
-  workflow_dispatch:
+  workflow_call:
     inputs:
-      pr:
-        description: "PR number to (re)generate a preview for"
+      ecr_repository:
+        description: "ECR repository to push to. dash -> dash-service, meridian -> meridian-api."
         required: true
-
-concurrency:
-  # One build per PR; a new push supersedes an in-flight one rather than
-  # racing it to the same image tag.
-  group: preview-${{ github.event.pull_request.number || inputs.pr }}
-  cancel-in-progress: true
-
-permissions:
-  contents: read
-  pull-requests: write   # label + comment
-  id-token: write        # OIDC to AWS — no long-lived access keys
+        type: string
+      build_context:
+        description: "Docker build context."
+        required: false
+        default: "."
+        type: string
+      dockerfile:
+        description: "Path to the Dockerfile."
+        required: false
+        default: "Dockerfile"
+        type: string
 
 env:
   AWS_REGION: us-east-1
@@ -42,28 +60,31 @@ jobs:
     # Draft PRs are the classic way a preview quietly stays up for days.
     if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
+    # One build per PR; a new push supersedes an in-flight one rather than
+    # racing it to the same image tag.
+    concurrency:
+      group: preview-${{ github.repository }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
 
-      - name: Resolve PR context
+      - name: Resolve preview identity
         id: pr
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          NUM="${{ github.event.pull_request.number || inputs.pr }}"
+          NUM="${{ github.event.pull_request.number }}"
           SHA="${{ github.event.pull_request.head.sha }}"
-          if [ -z "$SHA" ]; then
-            SHA=$(gh pr view "$NUM" --repo "$GITHUB_REPOSITORY" --json headRefOid -q .headRefOid)
-          fi
-          # Must match the tag the ApplicationSet substitutes into
-          # kustomize.images — a mismatch surfaces as ImagePullBackOff.
-          echo "number=$NUM"        >> "$GITHUB_OUTPUT"
-          echo "sha=$SHA"           >> "$GITHUB_OUTPUT"
-          echo "tag=pr-$NUM-$SHA"   >> "$GITHUB_OUTPUT"
-          echo "app=https://pr-$NUM.preview.finaiance.com"       >> "$GITHUB_OUTPUT"
-          echo "api=https://api-pr-$NUM.preview.finaiance.com"   >> "$GITHUB_OUTPUT"
-          echo "supa=https://supa-pr-$NUM.preview.finaiance.com" >> "$GITHUB_OUTPUT"
+          REPO="${GITHUB_REPOSITORY#*/}"
+
+          # Hostnames and the image tag are scoped by repository as well as
+          # number: PR #12 in dash and PR #12 in flash are different
+          # environments. This must match the ApplicationSet exactly.
+          echo "repo=$REPO"                                        >> "$GITHUB_OUTPUT"
+          echo "tag=pr-$NUM-$SHA"                                  >> "$GITHUB_OUTPUT"
+          echo "app=https://$REPO-$NUM.preview.finaiance.com"      >> "$GITHUB_OUTPUT"
+          echo "api=https://api-$REPO-$NUM.preview.finaiance.com"  >> "$GITHUB_OUTPUT"
+          echo "supa=https://supa-$REPO-$NUM.preview.finaiance.com">> "$GITHUB_OUTPUT"
+          echo "db=pr_$(echo "$REPO" | tr '-' '_')_$NUM"           >> "$GITHUB_OUTPUT"
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -72,43 +93,37 @@ jobs:
 
       - uses: aws-actions/amazon-ecr-login@v2
 
-      # Only builds the services a preview actually runs. Add a step per extra
-      # service, and a matching entry in kustomize.images in
-      # k8s/argocd/preview-applicationset.yml.
+      # Only this repository's own service is built. The other seven keep the
+      # production tags pinned in k8s/<svc>/kustomization.yml, which is why the
+      # ApplicationSet overrides exactly one image.
       #
       # NEXT_PUBLIC_* is passed as a build arg on purpose: Next.js inlines those
       # into the client bundle at BUILD time, so setting them as container env
-      # in the overlay does not reach browser code. This is the CI half of the
-      # limitation documented in clusters/preview/README.md.
-      - name: Build and push agents-backend
+      # in the overlay never reaches browser code. Harmless for services that
+      # ignore the args; required for agents-ui.
+      - name: Build and push
         run: |
           set -euo pipefail
-          docker build -t "$ECR_REGISTRY/agents-backend:${{ steps.pr.outputs.tag }}" \
-            "${AGENTS_BACKEND_CONTEXT:-.}"
-          docker push "$ECR_REGISTRY/agents-backend:${{ steps.pr.outputs.tag }}"
-
-      - name: Build and push agents-ui
-        run: |
-          set -euo pipefail
-          docker build -t "$ECR_REGISTRY/agents-ui:${{ steps.pr.outputs.tag }}" \
+          IMAGE="$ECR_REGISTRY/${{ inputs.ecr_repository }}:${{ steps.pr.outputs.tag }}"
+          docker build -t "$IMAGE" \
+            -f "${{ inputs.dockerfile }}" \
             --build-arg NEXT_PUBLIC_API_URL="${{ steps.pr.outputs.api }}" \
             --build-arg NEXT_PUBLIC_SUPABASE_URL="${{ steps.pr.outputs.supa }}" \
-            "${AGENTS_UI_CONTEXT:-.}"
-          docker push "$ECR_REGISTRY/agents-ui:${{ steps.pr.outputs.tag }}"
+            "${{ inputs.build_context }}"
+          docker push "$IMAGE"
 
-      # Adding the label is what creates the environment. Idempotent: adding a
-      # label that is already present is a no-op, which is what makes the
-      # Regenerate link work as a plain re-run.
+      # Adding the label is what creates the environment. Idempotent, which is
+      # what makes re-running this workflow work as a regenerate button.
       - name: Label the PR
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh pr edit "${{ steps.pr.outputs.number }}" --repo "$GITHUB_REPOSITORY" --add-label preview
+        run: |
+          gh pr edit "${{ github.event.pull_request.number }}" \
+             --repo "$GITHUB_REPOSITORY" --add-label preview
 
-      # One comment, updated in place, rather than a new one per push.
       - name: Post the preview comment
         uses: marocchino/sticky-pull-request-comment@v2
         with:
-          number: ${{ steps.pr.outputs.number }}
           header: preview-env
           message: |
             ### Preview environment
@@ -118,17 +133,19 @@ jobs:
             | **App** | ${{ steps.pr.outputs.app }} |
             | **API** | ${{ steps.pr.outputs.api }} |
             | **Supabase** | ${{ steps.pr.outputs.supa }} |
-            | **Database** | `pr_${{ steps.pr.outputs.number }}` (cloned from `preview_golden`) |
-            | **Image tag** | `${{ steps.pr.outputs.tag }}` |
+            | **Database** | `${{ steps.pr.outputs.db }}` (cloned from `preview_golden`) |
+            | **Image** | `${{ inputs.ecr_repository }}:${{ steps.pr.outputs.tag }}` |
 
-            Compute expires **1 hour** after the environment is created; the
-            database is kept for **24 hours**, so regenerating within that
-            window keeps your test data and comes back in about a minute.
+            All eight services run in this environment; only
+            `${{ inputs.ecr_repository }}` is built from this PR — the rest use
+            their current production images.
 
-            If the node group is scaled to zero, first load takes a few minutes
-            while it comes back — that is the environment costing nothing while
-            idle, not a failure.
+            Compute expires **1 hour** after creation; the database is kept for
+            **24 hours**, so regenerating inside that window keeps your test data
+            and comes back in about a minute.
 
-            **[Regenerate](${{ github.server_url }}/${{ github.repository }}/actions/workflows/preview.yml)**
-            — run this workflow with PR `${{ steps.pr.outputs.number }}`, or just
-            re-add the `preview` label.
+            First load after an idle period takes a few minutes while the node
+            comes back and images pull. That is the environment costing nothing
+            while idle, not a failure.
+
+            **Regenerate:** re-run this workflow, or just re-add the `preview` label.

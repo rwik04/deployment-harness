@@ -1,33 +1,40 @@
 # Per-PR preview environments — one Application per open PR carrying the
-# `preview` label.
+# `preview` label, across all eight application repositories.
 #
-# Lives here rather than under clusters/ because an ApplicationSet has to sit
-# in the argocd namespace, and k8s/argocd is this cluster's ArgoCD bootstrap.
+# Lives here rather than under clusters/ because an ApplicationSet has to sit in
+# the argocd namespace, and k8s/argocd is this cluster's ArgoCD bootstrap.
 #
 # THE LABEL IS THE TTL
 #
 # The pullRequest generator deletes an Application the moment its PR stops
-# matching — closed, merged, or simply no longer carrying the label. That is
-# the whole teardown mechanism: the Phase 6 reaper does not delete anything
-# itself, it just removes the label after an hour and lets ArgoCD do the work.
-# Re-adding the label is the regenerate button.
+# matching — closed, merged, or simply no longer carrying the label. That is the
+# entire teardown mechanism: the reaper deletes nothing itself, it removes the
+# label after an hour and lets ArgoCD do the work. Re-adding it regenerates.
 #
-# ─────────────────────────────────────────────────────────────────────────────
-# DECISION REQUIRED BEFORE THIS IS USEFUL: which repository's PRs?
+# WHY A MATRIX GENERATOR
 #
-# This is wired to finaiance-iac because that is the only repository referenced
-# anywhere in this codebase and the only one ArgoCD holds credentials for. But
-# the application code lives elsewhere — agents-backend, agents-ui and the rest
-# ship as ECR images — so an IaC PR is not the thing you actually want to
-# preview. (This repo also barely uses PRs: 4 merges across 1556 commits.)
+# Three things have to vary per repository, and the pullRequest generator has no
+# `values` block to carry them (checked against the CRD). A matrix solves it: the
+# list generator supplies the constants, and the pullRequest generator below is
+# templated from them, once per repository.
 #
-# To preview application changes, add one generator block per app repository,
-# following the commented example below. A generator may watch repo A while the
-# Application's `source` still points at THIS repo for the manifests — only the
-# image tag comes from the app PR. Each app repo additionally needs:
-#   * an ArgoCD repository credential, and
-#   * the `github-preview-token` PAT to have read access to it.
-# ─────────────────────────────────────────────────────────────────────────────
+#   * `repo`    — which GitHub repository to watch
+#   * `ecr`     — the ECR repository name, which does NOT always match
+#                 (dash -> dash-service, meridian -> meridian-api)
+#   * `dbslug`  — underscored, because Postgres database names cannot carry
+#                 hyphens unquoted
+#
+# Only the PR's OWN service image is overridden. The other seven keep the
+# production tags pinned in k8s/<svc>/kustomization.yml — substituting the PR
+# tag across all eight would point seven of them at tags that were never built,
+# which surfaces as ImagePullBackOff.
+#
+# Names are scoped by repository as well as number: PR #12 in `dash` and PR #12
+# in `flash` are different environments and must not collide on one namespace.
+#
+# NOTE: the GitHub repository names below are as given — if any differ from the
+# service name, correct `repo` here. Each repo also needs the
+# `github-preview-token` PAT to have read access to it.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -37,41 +44,59 @@ spec:
   goTemplate: true
   goTemplateOptions: ["missingkey=error"]
 
-  # An Application removed by this generator takes its namespace with it, and
-  # with it every preview pod. The per-PR database outlives that on purpose —
-  # see the data TTL in clusters/preview-shared/reaper.
   generators:
-    - pullRequest:
-        github:
-          owner: FinAIance
-          repo: finaiance-iac
-          tokenRef:
-            secretName: github-preview-token
-            key: token
-          # Only labelled PRs get an environment. Without this every open PR —
-          # including drafts and dependabot — would hold a preview up, which is
-          # exactly the cost leak the 1-hour TTL exists to prevent.
-          labels:
-            - preview
-        # Default is 30 minutes, which makes adding the label feel broken.
-        requeueAfterSeconds: 60
-
-    # - pullRequest:
-    #     github:
-    #       owner: FinAIance
-    #       repo: agents-backend
-    #       tokenRef: { secretName: github-preview-token, key: token }
-    #       labels: [preview]
-    #     requeueAfterSeconds: 60
+    - matrix:
+        generators:
+          - list:
+              elements:
+                - repo: agents-backend
+                  ecr: agents-backend
+                  dbslug: agents_backend
+                - repo: agents-ui
+                  ecr: agents-ui
+                  dbslug: agents_ui
+                - repo: dash
+                  ecr: dash-service
+                  dbslug: dash
+                - repo: flash
+                  ecr: flash-service
+                  dbslug: flash
+                - repo: querier
+                  ecr: querier-service
+                  dbslug: querier
+                - repo: deep-research
+                  ecr: deep-research
+                  dbslug: deep_research
+                - repo: knowledge
+                  ecr: knowledge
+                  dbslug: knowledge
+                - repo: meridian
+                  ecr: meridian-api
+                  dbslug: meridian
+          - pullRequest:
+              github:
+                owner: FinAIance
+                repo: '{{.repo}}'
+                tokenRef:
+                  secretName: github-preview-token
+                  key: token
+                # Only labelled PRs get an environment. Without this, every open
+                # PR — drafts and dependabot included — would hold one up, which
+                # is the cost leak the 1-hour TTL exists to prevent.
+                labels:
+                  - preview
+              # Default is 30 minutes, which makes adding the label feel broken.
+              requeueAfterSeconds: 60
 
   template:
     metadata:
-      name: 'preview-pr-{{.number}}'
+      name: 'preview-{{.repo}}-{{.number}}'
       namespace: argocd
       labels:
         preview.finaiance.com/pr: '{{.number}}'
-      # No resources-finalizer here, deliberately: previews are disposable and
-      # a stuck finalizer on a namespace nobody owns is worse than an orphaned
+        preview.finaiance.com/repo: '{{.repo}}'
+      # No resources-finalizer, deliberately: previews are disposable, and a
+      # stuck finalizer on a namespace nobody owns is worse than an orphaned
       # object the reaper will collect anyway.
     spec:
       project: default
@@ -80,12 +105,11 @@ spec:
         targetRevision: HEAD
         path: clusters/preview
         kustomize:
-          namespace: 'preview-pr-{{.number}}'
-          # Tag convention is set by .github/workflows/preview.yml. If you
-          # change it there, change it here — a mismatch shows as ImagePullBackOff.
+          namespace: 'preview-{{.repo}}-{{.number}}'
+          # Tag convention is set by .github/workflows/preview.yml. Change it
+          # there and change it here — a mismatch shows as ImagePullBackOff.
           images:
-            - '548772673111.dkr.ecr.us-east-1.amazonaws.com/agents-backend:pr-{{.number}}-{{.head_sha}}'
-            - '548772673111.dkr.ecr.us-east-1.amazonaws.com/agents-ui:pr-{{.number}}-{{.head_sha}}'
+            - '548772673111.dkr.ecr.us-east-1.amazonaws.com/{{.ecr}}:pr-{{.number}}-{{.head_sha}}'
           # ONE patch. Every other per-PR value is derived from this ConfigMap
           # by the replacements: block in clusters/preview/kustomization.yml.
           patches:
@@ -98,31 +122,31 @@ spec:
                   value: "{{.number}}"
                 - op: replace
                   path: /data/PR_DATABASE
-                  value: "pr_{{.number}}"
+                  value: "pr_{{.dbslug}}_{{.number}}"
                 - op: replace
                   path: /data/PR_PREFIX
-                  value: "pr_{{.number}}_"
+                  value: "pr_{{.dbslug}}_{{.number}}_"
                 - op: replace
                   path: /data/PR_APP_HOST
-                  value: "pr-{{.number}}.preview.finaiance.com"
+                  value: "{{.repo}}-{{.number}}.preview.finaiance.com"
                 - op: replace
                   path: /data/PR_API_HOST
-                  value: "api-pr-{{.number}}.preview.finaiance.com"
+                  value: "api-{{.repo}}-{{.number}}.preview.finaiance.com"
                 - op: replace
                   path: /data/PR_SUPABASE_HOST
-                  value: "supa-pr-{{.number}}.preview.finaiance.com"
+                  value: "supa-{{.repo}}-{{.number}}.preview.finaiance.com"
                 - op: replace
                   path: /data/PR_APP_URL
-                  value: "https://pr-{{.number}}.preview.finaiance.com"
+                  value: "https://{{.repo}}-{{.number}}.preview.finaiance.com"
                 - op: replace
                   path: /data/PR_API_URL
-                  value: "https://api-pr-{{.number}}.preview.finaiance.com"
+                  value: "https://api-{{.repo}}-{{.number}}.preview.finaiance.com"
                 - op: replace
                   path: /data/PR_SUPABASE_URL
-                  value: "https://supa-pr-{{.number}}.preview.finaiance.com"
+                  value: "https://supa-{{.repo}}-{{.number}}.preview.finaiance.com"
       destination:
         server: https://kubernetes.default.svc
-        namespace: 'preview-pr-{{.number}}'
+        namespace: 'preview-{{.repo}}-{{.number}}'
       syncPolicy:
         automated:
           prune: true
@@ -132,11 +156,11 @@ spec:
           - ServerSideApply=true
           - RespectIgnoreDifferences=true
         retry:
-          limit: 3
+          limit: 5
           backoff:
             duration: 15s
             factor: 2
-            maxDuration: 3m
+            maxDuration: 5m
       ignoreDifferences:
         - group: external-secrets.io
           kind: ExternalSecret

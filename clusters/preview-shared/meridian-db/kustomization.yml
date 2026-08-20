@@ -1,0 +1,30 @@
+# meridian's own Postgres, shared across previews.
+#
+# meridian-api talks to `db-meridian`, which in production is a separate
+# instance from the Supabase Postgres. A preview that runs meridian-api needs
+# one to connect to, and a per-PR instance would mean a StatefulSet and a PVC
+# per preview — exactly what the shared-tier design exists to avoid.
+#
+# One instance for every preview means meridian data is common across them.
+# Acceptable while previews are for exercising code paths; if a PR ever needs
+# isolated meridian data, the same per-PR-database trick used for Supabase
+# applies here too.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: preview-shared
+
+resources:
+  - ../../../k8s/meridian/db
+
+components:
+  - ../components/preview-placement
+
+patches:
+  - target:
+      kind: StatefulSet
+      name: db-meridian
+    patch: |-
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+        value: 5Gi

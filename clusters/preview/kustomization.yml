@@ -25,9 +25,19 @@ resources:
   # Brings the ExternalSecret that materialises `supabase-secrets`. Its
   # ClusterSecretStore is deleted below — preview-shared owns that one.
   - ../../k8s/supabase/secret-store
-  # Services under test.
+  # Services under test. All eight run in every preview so the call graph
+  # inside the namespace is the real one — agents-backend reaches dash,
+  # querier and the rest by short service name, which resolves to THIS
+  # preview rather than to production.
   - ../../k8s/agents-backend
   - ../../k8s/agents-ui
+  - ../../k8s/dash
+  - ../../k8s/flash
+  - ../../k8s/querier
+  - ../../k8s/deep-research
+  - ../../k8s/knowledge
+  # meridian: api only. Its Postgres is shared, in preview-shared/meridian-db.
+  - ../../k8s/meridian/api
   # Preview-local.
   - params.yml
   - provision-job.yml
@@ -49,6 +59,18 @@ replicas:
   - name: supabase-rest
     count: 1
   - name: supabase-kong
+    count: 1
+  - name: dash
+    count: 1
+  - name: flash
+    count: 1
+  - name: querier
+    count: 1
+  - name: deep-research
+    count: 1
+  - name: knowledge
+    count: 1
+  - name: meridian-api
     count: 1
 
 patches:
@@ -74,6 +96,60 @@ patches:
       kind: Namespace
       metadata:
         name: agents-ui
+  - target:
+      kind: Namespace
+      name: dash
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: dash
+  - target:
+      kind: Namespace
+      name: flash
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: flash
+  - target:
+      kind: Namespace
+      name: querier
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: querier
+  - target:
+      kind: Namespace
+      name: deep-research
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: deep-research
+  - target:
+      kind: Namespace
+      name: knowledge
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: knowledge
+  - target:
+      kind: Namespace
+      name: meridian
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: meridian
 
   # ClusterSecretStores are cluster-scoped: one per preview would collide.
   # clusters/preview-shared/secret-stores owns them; the ExternalSecrets below
@@ -105,6 +181,60 @@ patches:
       kind: ClusterSecretStore
       metadata:
         name: supabase-secret-store
+  - target:
+      kind: ClusterSecretStore
+      name: dash-secret-store
+    patch: |-
+      $patch: delete
+      apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      metadata:
+        name: dash-secret-store
+  - target:
+      kind: ClusterSecretStore
+      name: flash-secret-store
+    patch: |-
+      $patch: delete
+      apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      metadata:
+        name: flash-secret-store
+  - target:
+      kind: ClusterSecretStore
+      name: querier-secret-store
+    patch: |-
+      $patch: delete
+      apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      metadata:
+        name: querier-secret-store
+  - target:
+      kind: ClusterSecretStore
+      name: deep-research-secret-store
+    patch: |-
+      $patch: delete
+      apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      metadata:
+        name: deep-research-secret-store
+  - target:
+      kind: ClusterSecretStore
+      name: knowledge-secret-store
+    patch: |-
+      $patch: delete
+      apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      metadata:
+        name: knowledge-secret-store
+  - target:
+      kind: ClusterSecretStore
+      name: meridian-secret-store
+    patch: |-
+      $patch: delete
+      apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      metadata:
+        name: meridian-secret-store
 
   # Production ingresses (api.finaiance.com, app.finaiance.com, and kong's).
   # ingress.yml replaces all three with preview hosts.
@@ -136,15 +266,91 @@ patches:
       metadata:
         name: supabase-kong-ingress-alb
 
+  # Previews are stateless — the ResourceQuota allows zero PVCs, so these two
+  # would otherwise fail admission rather than merely waste a volume.
+  - target:
+      kind: PersistentVolumeClaim
+      name: flash-app-data
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: flash-app-data
+  - target:
+      kind: PersistentVolumeClaim
+      name: meridian-projects
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: meridian-projects
+
   # A preview that autoscales is a preview that costs money for no reason.
   - target:
       kind: HorizontalPodAutoscaler
+      name: agents-backend
     patch: |-
       $patch: delete
       apiVersion: autoscaling/v2
       kind: HorizontalPodAutoscaler
       metadata:
         name: agents-backend
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: dash
+    patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: dash
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: flash
+    patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: flash
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: querier
+    patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: querier
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: deep-research
+    patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: deep-research
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: knowledge
+    patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: knowledge
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: meridian-api
+    patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: meridian-api
 
   # --- Repoint secret consumers at the shared preview stores --------------
   - target:
@@ -168,6 +374,48 @@ patches:
       - op: replace
         path: /spec/secretStoreRef/name
         value: preview-supabase-secret-store
+  - target:
+      kind: ExternalSecret
+      name: dash-external-secret
+    patch: |-
+      - op: replace
+        path: /spec/secretStoreRef/name
+        value: preview-dash-secret-store
+  - target:
+      kind: ExternalSecret
+      name: flash-external-secret
+    patch: |-
+      - op: replace
+        path: /spec/secretStoreRef/name
+        value: preview-flash-secret-store
+  - target:
+      kind: ExternalSecret
+      name: querier-external-secret
+    patch: |-
+      - op: replace
+        path: /spec/secretStoreRef/name
+        value: preview-querier-secret-store
+  - target:
+      kind: ExternalSecret
+      name: deep-research-external-secret
+    patch: |-
+      - op: replace
+        path: /spec/secretStoreRef/name
+        value: preview-deep-research-secret-store
+  - target:
+      kind: ExternalSecret
+      name: knowledge-external-secret
+    patch: |-
+      - op: replace
+        path: /spec/secretStoreRef/name
+        value: preview-knowledge-secret-store
+  - target:
+      kind: ExternalSecret
+      name: meridian-external-secret
+    patch: |-
+      - op: replace
+        path: /spec/secretStoreRef/name
+        value: preview-meridian-secret-store
 
   # --- Break dependencies on services previews do not run -----------------
   # kong blocks on `analytics:4000`, which is part of the full Supabase stack
@@ -245,7 +493,7 @@ patches:
         value: { name: SUPABASE_URL, value: PLACEHOLDER_SUPABASE_URL }
       - op: add
         path: /spec/template/spec/containers/0/env/-
-        value: { name: QDRANT_URL, value: "http://qdrant.preview-shared.svc.cluster.local:6333" }
+        value: { name: QDRANT_URL, value: "http://qdrant-service.preview-shared.svc.cluster.local:6333" }
       - op: add
         path: /spec/template/spec/containers/0/env/-
         value: { name: QDRANT_COLLECTION_PREFIX, value: PLACEHOLDER_PREFIX }
@@ -254,7 +502,119 @@ patches:
         value: { name: REDIS_HOST, value: redis.preview-shared.svc.cluster.local }
       - op: add
         path: /spec/template/spec/containers/0/env/-
-        value: { name: CLICKHOUSE_URL, value: "http://clickhouse.preview-shared.svc.cluster.local:8123" }
+        value: { name: CLICKHOUSE_URL, value: "http://clickhouse-service.preview-shared.svc.cluster.local:8123" }
+
+
+  # --- Hardcoded production FQDNs -----------------------------------------
+  # Eleven service URLs are baked into the bases as fully-qualified names
+  # pointing at production namespaces. Left alone, a preview pod would read and
+  # WRITE production Supabase, Memgraph, Qdrant and Typesense — the single most
+  # damaging failure this design could have. Each is redirected to either the
+  # preview's own namespace (short name) or the shared tier.
+  #
+  # These are strategic-merge patches so they match the env entry by `name`
+  # rather than by an array index that a base edit would shift.
+  - target:
+      kind: Deployment
+      name: agents-backend
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: agents-backend
+      spec:
+        template:
+          spec:
+            containers:
+              - name: agents-backend
+                env:
+                  - name: KNOWLEDGE_SERVICE_URL
+                    value: "http://knowledge-service:8002"
+
+  - target:
+      kind: Deployment
+      name: flash
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: flash
+      spec:
+        template:
+          spec:
+            containers:
+              - name: flash
+                env:
+                  - name: AGENTS_BACKEND_URL
+                    value: "http://agents-backend-service:8000"
+
+  - target:
+      kind: Deployment
+      name: meridian-api
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: meridian-api
+      spec:
+        template:
+          spec:
+            containers:
+              - name: meridian-api
+                env:
+                  - name: AGENTS_BACKEND_URL
+                    value: "http://agents-backend-service:8000"
+
+  # dash -> sandbox: sandbox is neither previewed nor in the shared tier, so
+  # this points in-namespace and FAILS CLOSED. A preview losing the sandbox
+  # feature is a much better outcome than a preview executing code in
+  # production's executor. Add sandbox to the preview set if that path needs
+  # testing.
+  - target:
+      kind: Deployment
+      name: dash
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: dash
+      spec:
+        template:
+          spec:
+            containers:
+              - name: dash
+                env:
+                  - name: SANDBOX_SERVICE_URL
+                    value: "http://sandbox:9000"
+
+  # knowledge carries six of the eleven, including the production Postgres.
+  - target:
+      kind: Deployment
+      name: knowledge
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: knowledge
+      spec:
+        template:
+          spec:
+            containers:
+              - name: knowledge
+                env:
+                  - name: POSTGRES_HOST
+                    value: "supabase-db.preview-shared.svc.cluster.local"
+                  - name: MEMGRAPH_URI
+                    value: "bolt://memgraph-service.preview-shared.svc.cluster.local:7687"
+                  # knowledge points a SECOND variable at the same Memgraph.
+                  - name: NEO4J_URI
+                    value: "bolt://memgraph-service.preview-shared.svc.cluster.local:7687"
+                  - name: QDRANT_URL
+                    value: "http://qdrant-service.preview-shared.svc.cluster.local:6333"
+                  - name: TYPESENSE_URL
+                    value: "http://typesense-service.preview-shared.svc.cluster.local:8108"
+                  - name: AGENTS_BACKEND_URL
+                    value: "http://agents-backend-service:8000"
 
   # agents-ui: see the NEXT_PUBLIC caveat in this directory's README — these
   # take effect only for values the app reads at runtime.
