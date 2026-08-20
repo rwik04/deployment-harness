@@ -49,28 +49,44 @@ spec:
         generators:
           - list:
               elements:
-                - repo: agents-backend
+                # `repo` is the GitHub name and must match EXACTLY — two of
+                # these use underscores, which is not interchangeable with a
+                # hyphen the way case is.
+                #
+                # `slug` is the DNS-safe form used for the namespace, the
+                # Application name and the hostnames. Underscores are illegal
+                # in a Kubernetes namespace (DNS-1123) and in a hostname, so
+                # `repo` cannot be reused for those.
+                - repo: agents_backend
+                  slug: agents-backend
                   ecr: agents-backend
                   dbslug: agents_backend
-                - repo: agents-ui
+                - repo: agents_ui
+                  slug: agents-ui
                   ecr: agents-ui
                   dbslug: agents_ui
-                - repo: dash
+                - repo: Dash
+                  slug: dash
                   ecr: dash-service
                   dbslug: dash
-                - repo: flash
+                - repo: Flash
+                  slug: flash
                   ecr: flash-service
                   dbslug: flash
                 - repo: querier
+                  slug: querier
                   ecr: querier-service
                   dbslug: querier
                 - repo: deep-research
+                  slug: deep-research
                   ecr: deep-research
                   dbslug: deep_research
                 - repo: knowledge
+                  slug: knowledge
                   ecr: knowledge
                   dbslug: knowledge
                 - repo: meridian
+                  slug: meridian
                   ecr: meridian-api
                   dbslug: meridian
           - pullRequest:
@@ -95,11 +111,11 @@ spec:
 
   template:
     metadata:
-      name: 'preview-{{.repo}}-{{.number}}'
+      name: 'preview-{{.slug}}-{{.number}}'
       namespace: argocd
       labels:
         preview.finaiance.com/pr: '{{.number}}'
-        preview.finaiance.com/repo: '{{.repo}}'
+        preview.finaiance.com/repo: '{{.slug}}'
       # No resources-finalizer, deliberately: previews are disposable, and a
       # stuck finalizer on a namespace nobody owns is worse than an orphaned
       # object the reaper will collect anyway.
@@ -110,7 +126,7 @@ spec:
         targetRevision: HEAD
         path: clusters/preview
         kustomize:
-          namespace: 'preview-{{.repo}}-{{.number}}'
+          namespace: 'preview-{{.slug}}-{{.number}}'
           # Tag convention is set by .github/workflows/preview.yml. Change it
           # there and change it here — a mismatch shows as ImagePullBackOff.
           images:
@@ -133,28 +149,28 @@ spec:
                   value: "pr_{{.dbslug}}_{{.number}}_"
                 - op: replace
                   path: /data/PR_APP_HOST
-                  value: "{{.repo}}-{{.number}}.preview.finaiance.com"
+                  value: "{{.slug}}-{{.number}}.preview.finaiance.com"
                 - op: replace
                   path: /data/PR_API_HOST
-                  value: "api-{{.repo}}-{{.number}}.preview.finaiance.com"
+                  value: "api-{{.slug}}-{{.number}}.preview.finaiance.com"
                 - op: replace
                   path: /data/PR_SUPABASE_HOST
-                  value: "supa-{{.repo}}-{{.number}}.preview.finaiance.com"
+                  value: "supa-{{.slug}}-{{.number}}.preview.finaiance.com"
                 - op: replace
                   path: /data/PR_APP_URL
-                  value: "https://{{.repo}}-{{.number}}.preview.finaiance.com"
+                  value: "https://{{.slug}}-{{.number}}.preview.finaiance.com"
                 - op: replace
                   path: /data/PR_API_URL
-                  value: "https://api-{{.repo}}-{{.number}}.preview.finaiance.com"
+                  value: "https://api-{{.slug}}-{{.number}}.preview.finaiance.com"
                 - op: replace
                   path: /data/PR_SUPABASE_URL
-                  value: "https://supa-{{.repo}}-{{.number}}.preview.finaiance.com"
+                  value: "https://supa-{{.slug}}-{{.number}}.preview.finaiance.com"
                 - op: replace
                   path: /data/PR_CORS
-                  value: "https://{{.repo}}-{{.number}}.preview.finaiance.com,https://api-{{.repo}}-{{.number}}.preview.finaiance.com"
+                  value: "https://{{.slug}}-{{.number}}.preview.finaiance.com,https://api-{{.slug}}-{{.number}}.preview.finaiance.com"
       destination:
         server: https://kubernetes.default.svc
-        namespace: 'preview-{{.repo}}-{{.number}}'
+        namespace: 'preview-{{.slug}}-{{.number}}'
       syncPolicy:
         automated:
           prune: true

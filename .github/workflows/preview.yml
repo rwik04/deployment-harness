@@ -25,6 +25,7 @@
 #       uses: finaiance/finaiance-iac/.github/workflows/preview.yml@main
 #       with:
 #         ecr_repository: dash-service     # NOTE: often differs from the repo
+#                                          # agents_backend -> agents-backend, Dash -> dash-service
 #         build_context: .
 #       secrets: inherit
 #
@@ -76,15 +77,19 @@ jobs:
           SHA="${{ github.event.pull_request.head.sha }}"
           REPO="${GITHUB_REPOSITORY#*/}"
 
-          # Hostnames and the image tag are scoped by repository as well as
-          # number: PR #12 in dash and PR #12 in flash are different
-          # environments. This must match the ApplicationSet exactly.
-          echo "repo=$REPO"                                        >> "$GITHUB_OUTPUT"
+          # GitHub repository names are not DNS-safe: agents_backend carries an
+          # underscore, Dash and Flash are capitalised. Namespaces (DNS-1123)
+          # and hostnames allow neither, so derive a slug. This must produce
+          # exactly the `slug` values in the ApplicationSet's list generator —
+          # a mismatch means CI comments a URL nothing is serving.
+          SLUG=$(echo "$REPO" | tr '[:upper:]' '[:lower:]' | tr '_' '-')
+
+          echo "slug=$SLUG"                                        >> "$GITHUB_OUTPUT"
           echo "tag=pr-$NUM-$SHA"                                  >> "$GITHUB_OUTPUT"
-          echo "app=https://$REPO-$NUM.preview.finaiance.com"      >> "$GITHUB_OUTPUT"
-          echo "api=https://api-$REPO-$NUM.preview.finaiance.com"  >> "$GITHUB_OUTPUT"
-          echo "supa=https://supa-$REPO-$NUM.preview.finaiance.com">> "$GITHUB_OUTPUT"
-          echo "db=pr_$(echo "$REPO" | tr '-' '_')_$NUM"           >> "$GITHUB_OUTPUT"
+          echo "app=https://$SLUG-$NUM.preview.finaiance.com"      >> "$GITHUB_OUTPUT"
+          echo "api=https://api-$SLUG-$NUM.preview.finaiance.com"  >> "$GITHUB_OUTPUT"
+          echo "supa=https://supa-$SLUG-$NUM.preview.finaiance.com">> "$GITHUB_OUTPUT"
+          echo "db=pr_$(echo "$SLUG" | tr '-' '_')_$NUM"           >> "$GITHUB_OUTPUT"
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:
