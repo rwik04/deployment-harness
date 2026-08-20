@@ -1,0 +1,10 @@
+# Its own kustomize root purely so other overlays can reference it as a
+# directory: kustomize refuses to pull a bare file that sits outside the
+# overlay's own root, but a directory root is fair game. clusters/preview-shared
+# /supabase-db consumes this so the preview tier inherits production's key list
+# automatically instead of carrying a copy that silently drifts.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - secret-store.yml

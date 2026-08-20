@@ -3,7 +3,7 @@ kind: Kustomization
 
 resources:
   - namespace.yml
-  - secret-store.yml
+  - secret-store/
   - supabase-db/
   - supabase-vector/
   - supabase-studio/
