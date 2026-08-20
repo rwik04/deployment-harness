@@ -219,9 +219,23 @@ spec:
                   # surface days later as a confusing app bug rather than as a
                   # red CronJob. Same discovery order as supabase-app-migration.
                   echo "==> applying app schemas"
+                  # pg_cron is a SINGLE-DATABASE extension: it can only be
+                  # created in whatever cron.database_name points at, which is
+                  # `postgres`. A per-PR database therefore can never have it —
+                  # PutExtension fails with "can only create extension in
+                  # database postgres". 06-job_queue.sql declares it but never
+                  # uses it (the one cron.schedule call in that file is
+                  # commented out), so stripping the statement costs nothing
+                  # and is the only way this schema can apply to a clone.
+                  #
+                  # Filtered per-file rather than relaxing ON_ERROR_STOP: every
+                  # other statement still has to succeed, so a genuinely broken
+                  # migration still fails the build loudly.
                   for f in $(ls /scripts/app/[0-9]*.sql | sort); do
                     echo "--- $f"
-                    psql -d preview_golden_build -v ON_ERROR_STOP=1 -f "$f"
+                    sed -E 's/^[[:space:]]*CREATE[[:space:]]+EXTENSION[^;]*"?pg_cron"?[^;]*;/-- pg_cron omitted: single-database extension, unusable in a preview clone/I' \
+                      "$f" > /work/current.sql
+                    psql -d preview_golden_build -v ON_ERROR_STOP=1 -f /work/current.sql
                   done
 
                   echo "==> verifying the template is actually usable"
