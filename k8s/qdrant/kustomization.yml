@@ -7,3 +7,11 @@ resources:
   - config.yml
   - statefulset.yml
   - service.yml
+
+# Pinned to the version that was already running when previews were designed.
+# `:latest` on a datastore silently re-rolls the pod on any restart and makes a
+# preview environment non-reproducible against production — the one property a
+# preview exists to provide. Bump deliberately.
+images:
+  - name: qdrant/qdrant
+    newTag: v1.19.0
