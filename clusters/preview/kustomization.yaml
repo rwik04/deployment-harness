@@ -916,6 +916,23 @@ patches:
   # server-side while every Deployment keeps the client-side path that avoids the
   # 1.36 structured-merge diff bug. Safe to scope it this way: that bug is about
   # a Deployment status field, and a ConfigMap has no status.
+  # It is also a PreSync HOOK, not an ordinary resource. migration-job.yml is a
+  # PreSync hook and mounts this ConfigMap; an ordinary resource is created by
+  # the main sync, which by definition has not run yet, so the Job's pod sat in
+  # ContainerCreating forever with:
+  #
+  #   MountVolume.SetUp failed for volume "app-schemas":
+  #   configmap "postgres-app-schemas" not found
+  #
+  # and the sync hung on "waiting for completion of hook batch/Job/preview-migrate"
+  # until activeDeadlineSeconds. Same shape as provision-secret.yml, for the same
+  # reason — a PreSync hook can only depend on other PreSync hooks at an earlier
+  # wave.
+  #
+  # Wave -1: after provision-secret (-2), before provision-job (0) and the
+  # migration Job (1). hook-delete-policy is BeforeHookCreation ONLY — adding
+  # HookSucceeded would remove it the moment the phase finished, which is while
+  # the Job that mounts it is still running.
   - target:
       kind: ConfigMap
       name: postgres-app-schemas
@@ -924,6 +941,9 @@ patches:
         path: /metadata/annotations
         value:
           argocd.argoproj.io/sync-options: ServerSideApply=true
+          argocd.argoproj.io/hook: PreSync
+          argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+          argocd.argoproj.io/sync-wave: "-1"
 
 replacements:
   - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_DATABASE }

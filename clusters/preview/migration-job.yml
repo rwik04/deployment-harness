@@ -38,7 +38,13 @@ metadata:
   name: preview-migrate
   annotations:
     argocd.argoproj.io/hook: PreSync
-    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    # BeforeHookCreation only, deliberately NOT HookSucceeded. Copying
+    # provision-job's policy here would delete this Job the moment it passed,
+    # taking its logs with it — and the log is the whole point: it lists which
+    # SQL files errored, which is exactly what someone debugging a migration
+    # needs and is only interesting AFTER a run that "succeeded". The Job is
+    # replaced on the next sync anyway, so nothing accumulates.
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
     # Wave 1: provision-job.yml sits at the default wave 0 and creates the
     # database this Job connects to. Same PreSync phase, ordered after it.
     argocd.argoproj.io/sync-wave: "1"
