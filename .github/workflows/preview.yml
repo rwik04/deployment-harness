@@ -134,6 +134,9 @@ jobs:
             -f "${{ inputs.dockerfile }}" \
             --build-arg NEXT_PUBLIC_API_URL="${{ steps.pr.outputs.api }}" \
             --build-arg NEXT_PUBLIC_SUPABASE_URL="${{ steps.pr.outputs.supa }}" \
+            --build-arg NEXT_PUBLIC_PREVIEW_AUTOLOGIN="true" \
+            --build-arg NEXT_PUBLIC_PREVIEW_EMAIL="preview@finaiance.com" \
+            --build-arg NEXT_PUBLIC_PREVIEW_PASSWORD="preview-only-2026" \
             "${{ inputs.build_context }}"
           docker push "$IMAGE"
           docker push "$MOVING"
