@@ -647,6 +647,46 @@ patches:
                   - name: AGENTS_BACKEND_URL
                     value: "http://agents-backend-service:8000"
 
+  # --- Single-namespace and stateless consequences ------------------------
+  # supabase-auth and supabase-rest each wait on `supabase-db` — a short name
+  # that resolves IN THEIR OWN namespace. In production that is the Supabase
+  # namespace; in a preview the database lives in preview-shared, so the probe
+  # never resolves ("nc: bad address") and both sit in Init forever.
+  - target:
+      kind: Deployment
+      name: "supabase-auth|supabase-rest"
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/initContainers/0/command/2
+        value: |
+          until nc -z supabase-db.preview-shared.svc.cluster.local 5432; do
+            echo "Waiting for the shared preview Postgres..."
+            sleep 2
+          done
+
+  # The PVCs are removed above (previews are stateless, and the quota allows
+  # zero), but the Deployments still MOUNT them — so the pods cannot schedule:
+  # "persistentvolumeclaim \"flash-app-data\" not found". Swap each for an
+  # emptyDir so the path still exists and is writable, just not durable.
+  - target:
+      kind: Deployment
+      name: flash
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/volumes/0
+        value:
+          name: app-data
+          emptyDir: {}
+  - target:
+      kind: Deployment
+      name: meridian-api
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/volumes/0
+        value:
+          name: projects
+          emptyDir: {}
+
   # --- Per-PR public URLs -------------------------------------------------
   # Both of these come from Infisical in the bases, which is a single static
   # environment — so without overriding them here every preview would inherit

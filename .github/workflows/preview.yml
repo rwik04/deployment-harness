@@ -51,6 +51,11 @@ on:
         required: false
         default: "Dockerfile"
         type: string
+      runner:
+        description: "Runner label. Must be ARM — every node in the cluster is Graviton."
+        required: false
+        default: "ubuntu-24.04-arm"
+        type: string
 
 env:
   AWS_REGION: us-east-1
@@ -60,7 +65,15 @@ jobs:
   preview:
     # Draft PRs are the classic way a preview quietly stays up for days.
     if: github.event.pull_request.draft != true
-    runs-on: ubuntu-latest
+    # ARM, not ubuntu-latest. Every node in this cluster is Graviton (m7g/m6g),
+    # so an amd64 image dies on startup with:
+    #
+    #   exec /usr/local/bin/docker-entrypoint.sh: exec format error
+    #
+    # A native ARM runner rather than buildx+QEMU: the same choice
+    # aws-repository.yml already makes for release images, and far faster than
+    # emulation.
+    runs-on: ${{ inputs.runner }}
     # One build per PR; a new push supersedes an in-flight one rather than
     # racing it to the same image tag.
     concurrency:
@@ -117,7 +130,7 @@ jobs:
           # SHA that changes on every push, so the link targets this tag and
           # always follows the latest build.
           MOVING="$REPO_URI:pr-${{ github.event.pull_request.number }}"
-          docker build -t "$IMAGE" -t "$MOVING" \
+          docker build --platform linux/arm64 -t "$IMAGE" -t "$MOVING" \
             -f "${{ inputs.dockerfile }}" \
             --build-arg NEXT_PUBLIC_API_URL="${{ steps.pr.outputs.api }}" \
             --build-arg NEXT_PUBLIC_SUPABASE_URL="${{ steps.pr.outputs.supa }}" \
