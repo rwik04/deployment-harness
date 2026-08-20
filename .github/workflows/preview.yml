@@ -1,0 +1,161 @@
+# Reusable preview-environment workflow.
+#
+# Called by each of the eight application repositories rather than copied into
+# them — eight divergent copies of this is how the tag convention silently
+# drifts from k8s/argocd/preview-applicationset.yml and previews start failing
+# with ImagePullBackOff.
+#
+# Kubernetes does the teardown; this only ever does three things: build the PR
+# image, apply the `preview` label, and keep one comment updated. Nothing here
+# deletes anything — the label IS the environment's lifetime, and the reaper
+# removes it after an hour.
+#
+# ── THE CALLER, in each app repo as .github/workflows/preview.yml ────────────
+#
+#   name: preview
+#   on:
+#     pull_request:
+#       types: [opened, synchronize, reopened, labeled]
+#   permissions:
+#     contents: read
+#     pull-requests: write
+#     id-token: write
+#   jobs:
+#     preview:
+#       uses: finaiance/finaiance-iac/.github/workflows/preview.yml@main
+#       with:
+#         ecr_repository: dash-service     # NOTE: often differs from the repo
+#                                          # agents_backend -> agents-backend, Dash -> dash-service
+#         build_context: .
+#       secrets: inherit
+#
+# For private repositories, Settings → Actions → "Access" on THIS repo must
+# allow the other repos to reuse its workflows, or every caller fails on a 404
+# that does not obviously say so.
+name: preview
+
+on:
+  workflow_call:
+    inputs:
+      ecr_repository:
+        description: "ECR repository to push to. dash -> dash-service, meridian -> meridian-api."
+        required: true
+        type: string
+      build_context:
+        description: "Docker build context."
+        required: false
+        default: "."
+        type: string
+      dockerfile:
+        description: "Path to the Dockerfile."
+        required: false
+        default: "Dockerfile"
+        type: string
+
+env:
+  AWS_REGION: us-east-1
+  ECR_REGISTRY: 548772673111.dkr.ecr.us-east-1.amazonaws.com
+
+jobs:
+  preview:
+    # Draft PRs are the classic way a preview quietly stays up for days.
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    # One build per PR; a new push supersedes an in-flight one rather than
+    # racing it to the same image tag.
+    concurrency:
+      group: preview-${{ github.repository }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve preview identity
+        id: pr
+        run: |
+          set -euo pipefail
+          NUM="${{ github.event.pull_request.number }}"
+          SHA="${{ github.event.pull_request.head.sha }}"
+          REPO="${GITHUB_REPOSITORY#*/}"
+
+          # GitHub repository names are not DNS-safe: agents_backend carries an
+          # underscore, Dash and Flash are capitalised. Namespaces (DNS-1123)
+          # and hostnames allow neither, so derive a slug. This must produce
+          # exactly the `slug` values in the ApplicationSet's list generator —
+          # a mismatch means CI comments a URL nothing is serving.
+          SLUG=$(echo "$REPO" | tr '[:upper:]' '[:lower:]' | tr '_' '-')
+
+          echo "slug=$SLUG"                                        >> "$GITHUB_OUTPUT"
+          echo "tag=pr-$NUM-$SHA"                                  >> "$GITHUB_OUTPUT"
+          echo "app=https://$SLUG-$NUM.preview.finaiance.com"      >> "$GITHUB_OUTPUT"
+          echo "api=https://api-$SLUG-$NUM.preview.finaiance.com"  >> "$GITHUB_OUTPUT"
+          echo "supa=https://supa-$SLUG-$NUM.preview.finaiance.com">> "$GITHUB_OUTPUT"
+          echo "db=pr_$(echo "$SLUG" | tr '-' '_')_$NUM"           >> "$GITHUB_OUTPUT"
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::548772673111:role/github-actions-preview
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: aws-actions/amazon-ecr-login@v2
+
+      # Only this repository's own service is built. The other seven keep the
+      # production tags pinned in k8s/<svc>/kustomization.yml, which is why the
+      # ApplicationSet overrides exactly one image.
+      #
+      # NEXT_PUBLIC_* is passed as a build arg on purpose: Next.js inlines those
+      # into the client bundle at BUILD time, so setting them as container env
+      # in the overlay never reaches browser code. Harmless for services that
+      # ignore the args; required for agents-ui.
+      - name: Build and push
+        run: |
+          set -euo pipefail
+          IMAGE="$ECR_REGISTRY/${{ inputs.ecr_repository }}:${{ steps.pr.outputs.tag }}"
+          docker build -t "$IMAGE" \
+            -f "${{ inputs.dockerfile }}" \
+            --build-arg NEXT_PUBLIC_API_URL="${{ steps.pr.outputs.api }}" \
+            --build-arg NEXT_PUBLIC_SUPABASE_URL="${{ steps.pr.outputs.supa }}" \
+            "${{ inputs.build_context }}"
+          docker push "$IMAGE"
+
+      # Adding the label is what creates the environment. Idempotent, which is
+      # what makes re-running this workflow work as a regenerate button.
+      - name: Label the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Create the label if it is missing, so no repository needs manual
+          # setup before its first preview. --force makes this a no-op when it
+          # already exists, which is what keeps re-runs clean.
+          gh label create preview --repo "$GITHUB_REPOSITORY" \
+             --color 0E8A16 --description "Preview environment is live" --force
+          gh pr edit "${{ github.event.pull_request.number }}" \
+             --repo "$GITHUB_REPOSITORY" --add-label preview
+
+      - name: Post the preview comment
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: preview-env
+          message: |
+            ### Preview environment
+
+            | | |
+            |---|---|
+            | **App** | ${{ steps.pr.outputs.app }} |
+            | **API** | ${{ steps.pr.outputs.api }} |
+            | **Supabase** | ${{ steps.pr.outputs.supa }} |
+            | **Database** | `${{ steps.pr.outputs.db }}` (cloned from `preview_golden`) |
+            | **Image** | `${{ inputs.ecr_repository }}:${{ steps.pr.outputs.tag }}` |
+
+            All eight services run in this environment; only
+            `${{ inputs.ecr_repository }}` is built from this PR — the rest use
+            their current production images.
+
+            Compute expires **1 hour** after creation; the database is kept for
+            **24 hours**, so regenerating inside that window keeps your test data
+            and comes back in about a minute.
+
+            First load after an idle period takes a few minutes while the node
+            comes back and images pull. That is the environment costing nothing
+            while idle, not a failure.
+
+            **Regenerate:** re-run this workflow, or just re-add the `preview` label.

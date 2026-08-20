@@ -1,0 +1,57 @@
+# Typesense for the shared preview tier. Per-PR isolation is a collection name
+# prefix, same as Qdrant.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: preview-shared
+
+resources:
+  - ../../../k8s/typesense
+
+components:
+  - ../components/preview-placement
+
+patches:
+  # Every base ships its own Namespace, and the transformer above renames all
+  # of them to `preview-shared` — which would leave five ArgoCD Applications
+  # fighting to own one cluster-scoped object. The ApplicationSet's
+  # CreateNamespace=true creates it instead, owned by no single Application.
+  - target:
+      kind: Namespace
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: typesense
+  # Production quirk carried forward deliberately: k8s/typesense defines
+  # `typesense-secret-store` but its ExternalSecret actually reads from
+  # `knowledge-secret-store` (defined over in k8s/knowledge), leaving the
+  # local store unused. For preview we rename the local store and point the
+  # ExternalSecret at it, so this overlay owns both halves and does not depend
+  # on another service's cluster-scoped object.
+  - target:
+      kind: ClusterSecretStore
+      name: typesense-secret-store
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: preview-typesense-secret-store
+      - op: replace
+        path: /spec/provider/infisical/secretsScope/environmentSlug
+        value: staging
+  - target:
+      kind: ExternalSecret
+      name: typesense-external-secret
+    patch: |-
+      - op: replace
+        path: /spec/secretStoreRef/name
+        value: preview-typesense-secret-store
+
+  - target:
+      kind: StatefulSet
+      name: typesense
+    patch: |-
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+        value: 5Gi

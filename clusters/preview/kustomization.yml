@@ -1,0 +1,797 @@
+# One PR = one Application = this kustomize root, rendered into
+# `preview-pr-<n>`. Phase 5's ApplicationSet supplies the namespace, the image
+# tags, and a single patch over the `preview-params` ConfigMap; every other
+# per-PR value is derived from that ConfigMap by the `replacements:` block at
+# the bottom, so the ApplicationSet stays readable.
+#
+# WHAT A PREVIEW CONTAINS, AND WHY
+#
+#   * Its own Supabase edge — gotrue + postgrest + kong. Not a luxury: the app
+#     schemas declare foreign keys into `auth.users`, Postgres has no
+#     cross-database foreign keys, so each preview's `auth` schema lives in its
+#     own database and needs its own GoTrue writing to it.
+#   * The services under test (agents-backend, agents-ui).
+#   * Nothing stateful. Postgres, ClickHouse, Qdrant, Typesense, Redis and
+#     MinIO all come from `preview-shared`, isolated per PR by database name or
+#     key prefix. That is what keeps a preview at ~3Gi instead of ~23Gi.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  # Per-PR Supabase edge.
+  - ../../k8s/supabase/supabase-auth
+  - ../../k8s/supabase/supabase-rest
+  - ../../k8s/supabase/supabase-kong
+  # Brings the ExternalSecret that materialises `supabase-secrets`. Its
+  # ClusterSecretStore is deleted below — preview-shared owns that one.
+  - ../../k8s/supabase/secret-store
+  # Services under test. All eight run in every preview so the call graph
+  # inside the namespace is the real one — agents-backend reaches dash,
+  # querier and the rest by short service name, which resolves to THIS
+  # preview rather than to production.
+  - ../../k8s/agents-backend
+  - ../../k8s/agents-ui
+  - ../../k8s/dash
+  - ../../k8s/flash
+  - ../../k8s/querier
+  - ../../k8s/deep-research
+  - ../../k8s/knowledge
+  # meridian: api only. Its Postgres is shared, in preview-shared/meridian-db.
+  - ../../k8s/meridian/api
+  # Preview-local.
+  - params.yml
+  - provision-job.yml
+  - ingress.yml
+  - quota.yml
+
+components:
+  - ../preview-shared/components/preview-placement
+
+# Previews never autoscale and never need more than one of anything. The HPAs
+# are deleted outright further down; this covers the Deployments themselves.
+replicas:
+  - name: agents-backend
+    count: 1
+  - name: agents-ui
+    count: 1
+  - name: supabase-auth
+    count: 1
+  - name: supabase-rest
+    count: 1
+  - name: supabase-kong
+    count: 1
+  - name: dash
+    count: 1
+  - name: flash
+    count: 1
+  - name: querier
+    count: 1
+  - name: deep-research
+    count: 1
+  - name: knowledge
+    count: 1
+  - name: meridian-api
+    count: 1
+
+patches:
+  # --- Objects a preview must not own -------------------------------------
+  # Namespaces: the ApplicationSet sets `destination.namespace` and syncs with
+  # CreateNamespace=true. A base Namespace object here would make every open PR
+  # claim the same cluster-scoped name.
+  - target:
+      kind: Namespace
+      name: agents-backend
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: agents-backend
+  - target:
+      kind: Namespace
+      name: agents-ui
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: agents-ui
+  - target:
+      kind: Namespace
+      name: dash
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: dash
+  - target:
+      kind: Namespace
+      name: flash
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: flash
+  - target:
+      kind: Namespace
+      name: querier
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: querier
+  - target:
+      kind: Namespace
+      name: deep-research
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: deep-research
+  - target:
+      kind: Namespace
+      name: knowledge
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: knowledge
+  - target:
+      kind: Namespace
+      name: meridian
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: meridian
+
+  # ClusterSecretStores are cluster-scoped: one per preview would collide.
+  # clusters/preview-shared/secret-stores owns them; the ExternalSecrets below
+  # are repointed at those fixed names.
+  - target:
+      kind: ClusterSecretStore
+      name: agents-backend-secret-store
+    patch: |-
+      $patch: delete
+      apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      metadata:
+        name: agents-backend-secret-store
+  - target:
+      kind: ClusterSecretStore
+      name: agents-ui-secret-store
+    patch: |-
+      $patch: delete
+      apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      metadata:
+        name: agents-ui-secret-store
+  - target:
+      kind: ClusterSecretStore
+      name: supabase-secret-store
+    patch: |-
+      $patch: delete
+      apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      metadata:
+        name: supabase-secret-store
+  - target:
+      kind: ClusterSecretStore
+      name: dash-secret-store
+    patch: |-
+      $patch: delete
+      apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      metadata:
+        name: dash-secret-store
+  - target:
+      kind: ClusterSecretStore
+      name: flash-secret-store
+    patch: |-
+      $patch: delete
+      apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      metadata:
+        name: flash-secret-store
+  - target:
+      kind: ClusterSecretStore
+      name: querier-secret-store
+    patch: |-
+      $patch: delete
+      apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      metadata:
+        name: querier-secret-store
+  - target:
+      kind: ClusterSecretStore
+      name: deep-research-secret-store
+    patch: |-
+      $patch: delete
+      apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      metadata:
+        name: deep-research-secret-store
+  - target:
+      kind: ClusterSecretStore
+      name: knowledge-secret-store
+    patch: |-
+      $patch: delete
+      apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      metadata:
+        name: knowledge-secret-store
+  - target:
+      kind: ClusterSecretStore
+      name: meridian-secret-store
+    patch: |-
+      $patch: delete
+      apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      metadata:
+        name: meridian-secret-store
+
+  # Production ingresses (api.finaiance.com, app.finaiance.com, and kong's).
+  # ingress.yml replaces all three with preview hosts.
+  - target:
+      kind: Ingress
+      name: agents-backend-ingress-alb
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: agents-backend-ingress-alb
+  - target:
+      kind: Ingress
+      name: agents-ui-ingress-alb
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: agents-ui-ingress-alb
+  - target:
+      kind: Ingress
+      name: supabase-kong-ingress-alb
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: supabase-kong-ingress-alb
+
+  # Previews are stateless — the ResourceQuota allows zero PVCs, so these two
+  # would otherwise fail admission rather than merely waste a volume.
+  - target:
+      kind: PersistentVolumeClaim
+      name: flash-app-data
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: flash-app-data
+  - target:
+      kind: PersistentVolumeClaim
+      name: meridian-projects
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: meridian-projects
+
+  # A preview that autoscales is a preview that costs money for no reason.
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: agents-backend
+    patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: agents-backend
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: dash
+    patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: dash
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: flash
+    patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: flash
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: querier
+    patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: querier
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: deep-research
+    patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: deep-research
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: knowledge
+    patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: knowledge
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: meridian-api
+    patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: meridian-api
+
+  # --- Repoint secret consumers at the shared preview stores --------------
+  - target:
+      kind: ExternalSecret
+      name: agents-backend-external-secret
+    patch: |-
+      - op: replace
+        path: /spec/secretStoreRef/name
+        value: preview-agents-backend-secret-store
+  - target:
+      kind: ExternalSecret
+      name: agents-ui-external-secret
+    patch: |-
+      - op: replace
+        path: /spec/secretStoreRef/name
+        value: preview-agents-ui-secret-store
+  - target:
+      kind: ExternalSecret
+      name: "supabase-external-secret|agents-backend-supabase-jwt"
+    patch: |-
+      - op: replace
+        path: /spec/secretStoreRef/name
+        value: preview-supabase-secret-store
+  - target:
+      kind: ExternalSecret
+      name: dash-external-secret
+    patch: |-
+      - op: replace
+        path: /spec/secretStoreRef/name
+        value: preview-dash-secret-store
+  - target:
+      kind: ExternalSecret
+      name: flash-external-secret
+    patch: |-
+      - op: replace
+        path: /spec/secretStoreRef/name
+        value: preview-flash-secret-store
+  - target:
+      kind: ExternalSecret
+      name: querier-external-secret
+    patch: |-
+      - op: replace
+        path: /spec/secretStoreRef/name
+        value: preview-querier-secret-store
+  - target:
+      kind: ExternalSecret
+      name: deep-research-external-secret
+    patch: |-
+      - op: replace
+        path: /spec/secretStoreRef/name
+        value: preview-deep-research-secret-store
+  - target:
+      kind: ExternalSecret
+      name: knowledge-external-secret
+    patch: |-
+      - op: replace
+        path: /spec/secretStoreRef/name
+        value: preview-knowledge-secret-store
+  - target:
+      kind: ExternalSecret
+      name: meridian-external-secret
+    patch: |-
+      - op: replace
+        path: /spec/secretStoreRef/name
+        value: preview-meridian-secret-store
+
+  # --- Break dependencies on services previews do not run -----------------
+  # kong blocks on `analytics:4000`, which is part of the full Supabase stack
+  # and absent here. `test` guards the index so this fails loudly if the base
+  # ever gains another initContainer ahead of it.
+  - target:
+      kind: Deployment
+      name: supabase-kong
+    patch: |-
+      - op: test
+        path: /spec/template/spec/initContainers/0/name
+        value: wait-for-analytics
+      - op: remove
+        path: /spec/template/spec/initContainers/0
+
+  # --- Point the edge at THIS PR's database -------------------------------
+  # Both build their connection string from $(POSTGRES_DB), so swapping that
+  # one entry from a secret reference to a literal redirects the whole URI.
+  # The literal is a placeholder; `replacements:` sets the real value.
+  # Strategic merge, not JSON6902: env lists merge on `name`, so this targets
+  # the right entry without hardcoding an index that a base edit would shift.
+  # `valueFrom: null` deletes the secret reference — an env entry carrying both
+  # `value` and `valueFrom` is rejected by the API server.
+  - target:
+      kind: Deployment
+      name: supabase-auth
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: supabase-auth
+      spec:
+        template:
+          spec:
+            containers:
+              - name: gotrue
+                env:
+                  - name: POSTGRES_DB
+                    value: PLACEHOLDER_DB
+                    valueFrom: null
+  - target:
+      kind: Deployment
+      name: supabase-rest
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: supabase-rest
+      spec:
+        template:
+          spec:
+            containers:
+              - name: postgrest
+                env:
+                  - name: POSTGRES_DB
+                    value: PLACEHOLDER_DB
+                    valueFrom: null
+
+  # --- Per-PR overrides for the app services ------------------------------
+  # These are appended as `env` entries, which Kubernetes resolves AHEAD of the
+  # `envFrom` secret the base uses. That is what makes per-PR wiring possible
+  # without creating an Infisical environment per PR.
+  - target:
+      kind: Deployment
+      name: agents-backend
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: POSTGRES_DB, value: PLACEHOLDER_DB }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: POSTGRES_HOST, value: supabase-db.preview-shared.svc.cluster.local }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: SUPABASE_URL, value: PLACEHOLDER_SUPABASE_URL }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: QDRANT_URL, value: "http://qdrant-service.preview-shared.svc.cluster.local:6333" }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: QDRANT_COLLECTION_PREFIX, value: PLACEHOLDER_PREFIX }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: REDIS_HOST, value: redis.preview-shared.svc.cluster.local }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: CLICKHOUSE_URL, value: "http://clickhouse-service.preview-shared.svc.cluster.local:8123" }
+
+
+  # --- Hardcoded production FQDNs -----------------------------------------
+  # Eleven service URLs are baked into the bases as fully-qualified names
+  # pointing at production namespaces. Left alone, a preview pod would read and
+  # WRITE production Supabase, Memgraph, Qdrant and Typesense — the single most
+  # damaging failure this design could have. Each is redirected to either the
+  # preview's own namespace (short name) or the shared tier.
+  #
+  # These are strategic-merge patches so they match the env entry by `name`
+  # rather than by an array index that a base edit would shift.
+  - target:
+      kind: Deployment
+      name: agents-backend
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: agents-backend
+      spec:
+        template:
+          spec:
+            containers:
+              - name: agents-backend
+                env:
+                  - name: KNOWLEDGE_SERVICE_URL
+                    value: "http://knowledge-service:8002"
+
+  - target:
+      kind: Deployment
+      name: flash
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: flash
+      spec:
+        template:
+          spec:
+            containers:
+              - name: flash
+                env:
+                  - name: AGENTS_BACKEND_URL
+                    value: "http://agents-backend-service:8000"
+
+  - target:
+      kind: Deployment
+      name: meridian-api
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: meridian-api
+      spec:
+        template:
+          spec:
+            containers:
+              - name: meridian-api
+                env:
+                  - name: AGENTS_BACKEND_URL
+                    value: "http://agents-backend-service:8000"
+
+  # dash -> sandbox: sandbox is neither previewed nor in the shared tier, so
+  # this points in-namespace and FAILS CLOSED. A preview losing the sandbox
+  # feature is a much better outcome than a preview executing code in
+  # production's executor. Add sandbox to the preview set if that path needs
+  # testing.
+  - target:
+      kind: Deployment
+      name: dash
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: dash
+      spec:
+        template:
+          spec:
+            containers:
+              - name: dash
+                env:
+                  - name: SANDBOX_SERVICE_URL
+                    value: "http://sandbox:9000"
+
+  # knowledge carries six of the eleven, including the production Postgres.
+  - target:
+      kind: Deployment
+      name: knowledge
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: knowledge
+      spec:
+        template:
+          spec:
+            containers:
+              - name: knowledge
+                env:
+                  - name: POSTGRES_HOST
+                    value: "supabase-db.preview-shared.svc.cluster.local"
+                  - name: MEMGRAPH_URI
+                    value: "bolt://memgraph-service.preview-shared.svc.cluster.local:7687"
+                  # knowledge points a SECOND variable at the same Memgraph.
+                  - name: NEO4J_URI
+                    value: "bolt://memgraph-service.preview-shared.svc.cluster.local:7687"
+                  - name: QDRANT_URL
+                    value: "http://qdrant-service.preview-shared.svc.cluster.local:6333"
+                  - name: TYPESENSE_URL
+                    value: "http://typesense-service.preview-shared.svc.cluster.local:8108"
+                  - name: AGENTS_BACKEND_URL
+                    value: "http://agents-backend-service:8000"
+
+  # --- Per-PR public URLs -------------------------------------------------
+  # Both of these come from Infisical in the bases, which is a single static
+  # environment — so without overriding them here every preview would inherit
+  # PRODUCTION values:
+  #
+  #   CORS_ORIGINS     -> allows only app.finaiance.com, so the preview UI is
+  #                       blocked by the browser and the environment looks
+  #                       broken for a reason nothing in the logs explains.
+  #   API_EXTERNAL_URL -> GoTrue builds its callback and confirmation links
+  #                       from it, so auth flows would leave the preview and
+  #                       land on production.
+  - target:
+      kind: Deployment
+      name: agents-backend
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: agents-backend
+      spec:
+        template:
+          spec:
+            containers:
+              - name: agents-backend
+                env:
+                  - name: CORS_ORIGINS
+                    value: PLACEHOLDER_CORS
+                    valueFrom: null
+  - target:
+      kind: Deployment
+      name: deep-research
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: deep-research
+      spec:
+        template:
+          spec:
+            containers:
+              - name: deep-research
+                env:
+                  - name: CORS_ALLOW_ORIGINS
+                    value: PLACEHOLDER_CORS
+                    valueFrom: null
+  - target:
+      kind: Deployment
+      name: meridian-api
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: meridian-api
+      spec:
+        template:
+          spec:
+            containers:
+              - name: meridian-api
+                env:
+                  - name: CORS_ORIGINS
+                    value: PLACEHOLDER_CORS
+                    valueFrom: null
+  - target:
+      kind: Deployment
+      name: supabase-auth
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: supabase-auth
+      spec:
+        template:
+          spec:
+            containers:
+              - name: gotrue
+                env:
+                  - name: API_EXTERNAL_URL
+                    value: PLACEHOLDER_SUPABASE_URL
+                    valueFrom: null
+
+  # agents-ui: see the NEXT_PUBLIC caveat in this directory's README — these
+  # take effect only for values the app reads at runtime.
+  - target:
+      kind: Deployment
+      name: agents-ui
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: BACKEND_URL, value: PLACEHOLDER_API_URL }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: NEXT_PUBLIC_API_URL, value: PLACEHOLDER_API_URL }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: NEXT_PUBLIC_SUPABASE_URL, value: PLACEHOLDER_SUPABASE_URL }
+
+  # GoTrue's redirect target must be the preview's own front end, or every
+  # magic-link and OAuth callback lands on production.
+  - target:
+      kind: Deployment
+      name: supabase-auth
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: supabase-auth
+      spec:
+        template:
+          spec:
+            containers:
+              - name: gotrue
+                env:
+                  - name: GOTRUE_SITE_URL
+                    value: PLACEHOLDER_APP_URL
+                    valueFrom: null
+
+# Fan the six values in preview-params out to every place that needs them.
+# Kustomize cannot concatenate strings, which is why params.yml stores both
+# bare hosts and full URLs rather than deriving one from the other.
+replacements:
+  - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_DATABASE }
+    targets:
+      - select: { kind: Deployment, name: supabase-auth }
+        fieldPaths: ["spec.template.spec.containers.[name=gotrue].env.[name=POSTGRES_DB].value"]
+      - select: { kind: Deployment, name: supabase-rest }
+        fieldPaths: ["spec.template.spec.containers.[name=postgrest].env.[name=POSTGRES_DB].value"]
+      - select: { kind: Deployment, name: agents-backend }
+        fieldPaths: ["spec.template.spec.containers.[name=agents-backend].env.[name=POSTGRES_DB].value"]
+
+  - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_PREFIX }
+    targets:
+      - select: { kind: Deployment, name: agents-backend }
+        fieldPaths: ["spec.template.spec.containers.[name=agents-backend].env.[name=QDRANT_COLLECTION_PREFIX].value"]
+
+  - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_SUPABASE_URL }
+    targets:
+      - select: { kind: Deployment, name: agents-backend }
+        fieldPaths: ["spec.template.spec.containers.[name=agents-backend].env.[name=SUPABASE_URL].value"]
+      - select: { kind: Deployment, name: agents-ui }
+        fieldPaths: ["spec.template.spec.containers.[name=agents-ui].env.[name=NEXT_PUBLIC_SUPABASE_URL].value"]
+
+  - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_API_URL }
+    targets:
+      - select: { kind: Deployment, name: agents-ui }
+        fieldPaths:
+          - "spec.template.spec.containers.[name=agents-ui].env.[name=BACKEND_URL].value"
+          - "spec.template.spec.containers.[name=agents-ui].env.[name=NEXT_PUBLIC_API_URL].value"
+
+  - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_CORS }
+    targets:
+      - select: { kind: Deployment, name: agents-backend }
+        fieldPaths: ["spec.template.spec.containers.[name=agents-backend].env.[name=CORS_ORIGINS].value"]
+      - select: { kind: Deployment, name: deep-research }
+        fieldPaths: ["spec.template.spec.containers.[name=deep-research].env.[name=CORS_ALLOW_ORIGINS].value"]
+      - select: { kind: Deployment, name: meridian-api }
+        fieldPaths: ["spec.template.spec.containers.[name=meridian-api].env.[name=CORS_ORIGINS].value"]
+
+  - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_SUPABASE_URL }
+    targets:
+      - select: { kind: Deployment, name: supabase-auth }
+        fieldPaths: ["spec.template.spec.containers.[name=gotrue].env.[name=API_EXTERNAL_URL].value"]
+
+  - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_APP_URL }
+    targets:
+      - select: { kind: Deployment, name: supabase-auth }
+        fieldPaths: ["spec.template.spec.containers.[name=gotrue].env.[name=GOTRUE_SITE_URL].value"]
+
+  - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_APP_HOST }
+    targets:
+      - select: { kind: Ingress, name: preview-ingress }
+        fieldPaths: ["spec.rules.0.host"]
+  - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_API_HOST }
+    targets:
+      - select: { kind: Ingress, name: preview-ingress }
+        fieldPaths: ["spec.rules.1.host"]
+  - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_SUPABASE_HOST }
+    targets:
+      - select: { kind: Ingress, name: preview-ingress }
+        fieldPaths: ["spec.rules.2.host"]

@@ -48,6 +48,12 @@ module "bedrock_irsa_role" {
 
   role_name = "bedrock-invoke-${module.eks.cluster_name}"
 
+  # Preview namespaces are minted per PR (preview-pr-1234), so the trust policy
+  # cannot enumerate them. StringLike lets the `preview-*` entry in
+  # var.bedrock_namespace_service_accounts match. The seven fixed entries carry
+  # no wildcard, so StringLike evaluates identically to StringEquals for them.
+  assume_role_condition_test = "StringLike"
+
   role_policy_arns = {
     bedrock = aws_iam_policy.bedrock_invoke.arn
   }

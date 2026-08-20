@@ -7,3 +7,11 @@ resources:
   - statefulset.yml
   - service.yml
   - createbucket-job.yml
+
+# Pinned to the version that was already running when previews were designed.
+# `:latest` on a datastore silently re-rolls the pod on any restart and makes a
+# preview environment non-reproducible against production — the one property a
+# preview exists to provide. Bump deliberately.
+images:
+  - name: minio/minio
+    newTag: RELEASE.2025-09-07T16-13-09Z

@@ -1,0 +1,36 @@
+# MinIO for the shared preview tier. Per-PR isolation is a bucket per PR.
+#
+# NOTE: k8s/minio/secrets.yml carries its credentials in plaintext. This
+# overlay deliberately does not add a second copy of them — see the security
+# note in this directory's README.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: preview-shared
+
+resources:
+  - ../../../k8s/minio
+
+components:
+  - ../components/preview-placement
+
+patches:
+  # Every base ships its own Namespace, and the transformer above renames all
+  # of them to `preview-shared` — which would leave five ArgoCD Applications
+  # fighting to own one cluster-scoped object. The ApplicationSet's
+  # CreateNamespace=true creates it instead, owned by no single Application.
+  - target:
+      kind: Namespace
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: minio
+  - target:
+      kind: StatefulSet
+      name: minio
+    patch: |-
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+        value: 5Gi

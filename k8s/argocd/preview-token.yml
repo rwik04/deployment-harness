@@ -1,0 +1,35 @@
+# The PAT the preview system uses, materialised from Infisical rather than
+# created by hand with `kubectl create secret`.
+#
+# Two consumers, in two namespaces:
+#   * k8s/argocd/preview-applicationset.yml — reads PRs across the eight repos
+#   * clusters/preview-shared/reaper        — removes the `preview` label when
+#                                             a preview's hour is up
+#
+# Deliberately a SEPARATE key from the GITHUB_TOKEN that backs ArgoCD's
+# `finaiance-repo` credential. That one only needs to read this repository;
+# this one needs to read PRs across eight repositories and WRITE labels, which
+# is a materially broader grant. Keeping them apart means rotating or revoking
+# one does not disturb the other.
+#
+# The only manual step is pasting the token into Infisical under
+# `GITHUB_PREVIEW_TOKEN` (project argo-cd-mh2-b, environment prod — a
+# token-only project). Nothing sensitive lives in git.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: github-preview-token
+  namespace: argocd
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: argocd-secret-store
+  target:
+    name: github-preview-token
+    creationPolicy: Owner
+  data:
+    # The ApplicationSet's tokenRef expects the key to be called `token`.
+    - secretKey: token
+      remoteRef:
+        key: GITHUB_PREVIEW_TOKEN

@@ -1,0 +1,293 @@
+# The preview reaper — three jobs, every five minutes.
+#
+#   1. COMPUTE TTL (1h). Removes the `preview` label from PRs whose Application
+#      is older than an hour. It deletes nothing itself: the ApplicationSet's
+#      pullRequest generator stops matching an unlabelled PR and tears the
+#      Application down, which takes the namespace and every pod with it.
+#      Re-adding the label is the regenerate button.
+#
+#   2. DATA TTL (24h). Drops `pr_<n>` databases whose Application is gone and
+#      whose creation stamp is over a day old. Deliberately outliving the
+#      compute TTL: unlike Vercel these previews are not stateless, and losing
+#      forty minutes of seeded test data to a timer is the difference between a
+#      button people press happily and one they resent. Regenerating inside the
+#      window reattaches to the existing data and comes up in about a minute.
+#
+#   3. SCALE TO ZERO. When no preview is live and no golden-template build is
+#      running, sets the preview node group to desiredSize 0. This is where the
+#      cost actually goes to nothing — the shared datastore tier rides on the
+#      same node, so an idle day costs EBS only.
+#
+# NOTE ON PLACEMENT: this is the one preview workload with NO preview
+# nodeSelector, and that is deliberate — it has to keep running on a production
+# node in order to bring the preview node back.
+# The reaper's half of the GitHub PAT, materialised from Infisical rather than
+# created imperatively. Same key as the ApplicationSet's copy in k8s/argocd —
+# one token, two namespaces, both declared in git.
+#
+# `argocd-secret-store` is a ClusterSecretStore, so it is referenceable from
+# any namespace; there is no need for a preview-scoped store just for this.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: github-preview-token
+  namespace: preview-shared
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: argocd-secret-store
+  target:
+    name: github-preview-token
+    creationPolicy: Owner
+  data:
+    - secretKey: token
+      remoteRef:
+        key: GITHUB_PREVIEW_TOKEN
+
+---
+
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: preview-reaper
+  namespace: preview-shared
+  annotations:
+    # From `terraform output preview_reaper_irsa_role_arn`
+    # (infra/cluster/preview_reaper.tf). Scoped so the reaper can resize the
+    # preview node group and nothing else.
+    eks.amazonaws.com/role-arn: arn:aws:iam::548772673111:role/preview-reaper-finaiance-cluster
+
+---
+
+# Read-only on Applications and Jobs; the reaper's only write is to GitHub and
+# to the AWS node group, neither of which is a Kubernetes permission.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: preview-reaper
+rules:
+  - apiGroups: ["argoproj.io"]
+    resources: ["applications"]
+    verbs: ["get", "list"]
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["get", "list"]
+
+---
+
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: preview-reaper
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: preview-reaper
+subjects:
+  - kind: ServiceAccount
+    name: preview-reaper
+    namespace: preview-shared
+
+---
+
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: preview-reaper
+  namespace: preview-shared
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      # A reaper that hangs holds the node up and defeats its own purpose.
+      activeDeadlineSeconds: 600
+      template:
+        spec:
+          restartPolicy: Never
+          serviceAccountName: preview-reaper
+          initContainers:
+            # ---------------------------------------------------------------
+            # 1 + the signal for 3. Talks to the Kubernetes API with curl and
+            # the projected ServiceAccount token — no kubectl image needed.
+            # ---------------------------------------------------------------
+            - name: expire-previews
+              image: alpine:3.20
+              env:
+                - name: TTL_MINUTES
+                  value: "60"
+                - name: GITHUB_OWNER
+                  value: finaiance
+                - name: GITHUB_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: github-preview-token
+                      key: token
+              command:
+                - sh
+                - -euc
+                - |
+                  apk add --no-cache curl jq >/dev/null
+
+                  API=https://kubernetes.default.svc
+                  TOKEN=$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)
+                  CA=/var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+                  k() { curl -sS --cacert "$CA" -H "Authorization: Bearer $TOKEN" "$API$1"; }
+
+                  apps=$(k "/apis/argoproj.io/v1alpha1/namespaces/argocd/applications?labelSelector=preview.finaiance.com/pr")
+                  now=$(date -u +%s)
+                  : > /state/live_prs
+
+                  # Previews span eight repositories, so the repo label decides
+                  # which GitHub repository to unlabel — and the database slug,
+                  # since PR #12 in dash and PR #12 in flash are different
+                  # environments with different databases.
+                  echo "$apps" | jq -r '.items[]? | "\(.metadata.labels["preview.finaiance.com/pr"]) \(.metadata.labels["preview.finaiance.com/repo"]) \(.metadata.creationTimestamp)"' |
+                  while read -r pr repo created; do
+                    [ -n "$pr" ] && [ -n "$repo" ] || continue
+                    age=$(( (now - $(date -u -d "$created" +%s 2>/dev/null || echo "$now")) / 60 ))
+                    if [ "$age" -ge "$TTL_MINUTES" ]; then
+                      echo "$repo#$pr expired (${age}m) — removing the preview label"
+                      # Removing the label is the whole teardown. ArgoCD's
+                      # generator stops matching and deletes the Application.
+                      curl -sS -X DELETE \
+                        -H "Authorization: Bearer $GITHUB_TOKEN" \
+                        -H "Accept: application/vnd.github+json" \
+                        "https://api.github.com/repos/$GITHUB_OWNER/$repo/issues/$pr/labels/preview" \
+                        >/dev/null || echo "WARN: could not unlabel $repo#$pr"
+                    else
+                      echo "$repo#$pr live (${age}m)"
+                      # Written as the database suffix (hyphens -> underscores)
+                      # so the data reaper below can compare names directly.
+                      echo "$(echo "$repo" | tr '-' '_')_${pr}" >> /state/live_prs
+                    fi
+                  done
+
+                  live=$(wc -l < /state/live_prs | tr -d ' ')
+
+                  # A golden-template build must be able to bring the node back
+                  # on its own. An ACTIVE JOB is the right signal — checking for
+                  # Pending pods would never scale down, because with the node
+                  # at zero every pod in this namespace is Pending by design.
+                  jobs=$(k "/apis/batch/v1/namespaces/preview-shared/jobs" \
+                         | jq '[.items[]? | select((.status.active // 0) > 0)] | length')
+
+                  if [ "$live" -gt 0 ] || [ "$jobs" -gt 0 ]; then echo 1 > /state/scale; else echo 0 > /state/scale; fi
+                  echo "live previews=$live active jobs=$jobs -> desired=$(cat /state/scale)"
+              volumeMounts:
+                - { name: state, mountPath: /state }
+
+            # ---------------------------------------------------------------
+            # 2. Data TTL. Best-effort by design: if the node is already at
+            #    zero the database is unreachable, and there is nothing to
+            #    collect until it comes back anyway.
+            # ---------------------------------------------------------------
+            - name: reap-databases
+              image: supabase/postgres:15.8.1.060
+              env:
+                - name: PGHOST
+                  value: supabase-db.preview-shared.svc.cluster.local
+                - name: PGPORT
+                  value: "5432"
+                - name: PGUSER
+                  value: supabase_admin
+                - name: PGCONNECT_TIMEOUT
+                  value: "5"
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: supabase-secrets
+                      key: POSTGRES_PASSWORD
+                - name: DATA_TTL_HOURS
+                  value: "24"
+              command:
+                - sh
+                - -uc
+                - |
+                  if ! psql -d _supabase -tAc 'SELECT 1' >/dev/null 2>&1; then
+                    echo "shared Postgres unreachable (node likely scaled to zero) — nothing to reap"
+                    exit 0
+                  fi
+
+                  # Age comes from the COMMENT the provisioning hook stamps on
+                  # each database: pg_database has no creation timestamp.
+                  psql -d _supabase -v ON_ERROR_STOP=1 -tAc "
+                    SELECT d.datname, COALESCE(shobj_description(d.oid, 'pg_database'), '')
+                      FROM pg_database d
+                     WHERE d.datname LIKE 'pr\\_%'" |
+                  while IFS='|' read -r db comment; do
+                    [ -n "$db" ] || continue
+                    # Database names are pr_<repo_with_underscores>_<number>,
+                    # which is exactly what the previous stage wrote out.
+                    if grep -qx "${db#pr_}" /state/live_prs 2>/dev/null; then
+                      echo "$db: preview still live — keeping"
+                      continue
+                    fi
+                    created=$(echo "$comment" | sed -n 's/.*created=\([0-9T:-]*Z\).*/\1/p')
+                    if [ -z "$created" ]; then
+                      echo "$db: no creation stamp — leaving it rather than guessing"
+                      continue
+                    fi
+                    age=$(( ( $(date -u +%s) - $(date -u -d "$created" +%s) ) / 3600 ))
+                    if [ "$age" -ge "$DATA_TTL_HOURS" ]; then
+                      echo "$db: orphaned and ${age}h old — dropping"
+                      psql -d _supabase -v ON_ERROR_STOP=1 \
+                           -c "DROP DATABASE IF EXISTS \"$db\" WITH (FORCE)" || \
+                        echo "WARN: could not drop $db"
+                    else
+                      echo "$db: orphaned but only ${age}h old — within the data TTL"
+                    fi
+                  done
+              volumeMounts:
+                - { name: state, mountPath: /state }
+
+          # -----------------------------------------------------------------
+          # 3. Scale the node group. Runs last so the database work above still
+          #    has a node to talk to.
+          # -----------------------------------------------------------------
+          containers:
+            - name: scale-nodes
+              image: amazon/aws-cli:2.17.20
+              env:
+                - name: AWS_REGION
+                  value: us-east-1
+                - name: CLUSTER
+                  value: finaiance-cluster
+              command:
+                - sh
+                - -euc
+                - |
+                  want=$(cat /state/scale)
+
+                  NG=$(aws eks list-nodegroups --cluster-name "$CLUSTER" \
+                        --query "nodegroups[?starts_with(@, 'preview_nodes')] | [0]" --output text)
+                  if [ "$NG" = "None" ] || [ -z "$NG" ]; then
+                    echo "no preview node group found — nothing to scale"
+                    exit 0
+                  fi
+
+                  have=$(aws eks describe-nodegroup --cluster-name "$CLUSTER" --nodegroup-name "$NG" \
+                          --query 'nodegroup.scalingConfig.desiredSize' --output text)
+
+                  if [ "$want" = "$have" ]; then
+                    echo "$NG already at desiredSize=$have"
+                    exit 0
+                  fi
+
+                  echo "scaling $NG: $have -> $want"
+                  aws eks update-nodegroup-config --cluster-name "$CLUSTER" --nodegroup-name "$NG" \
+                      --scaling-config "desiredSize=$want" >/dev/null
+                  echo "done"
+              volumeMounts:
+                - { name: state, mountPath: /state }
+              resources:
+                requests: { cpu: 25m, memory: 64Mi }
+                limits: { memory: 256Mi }
+
+          volumes:
+            - name: state
+              emptyDir: {}

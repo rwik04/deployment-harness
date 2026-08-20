@@ -1,0 +1,10 @@
+# The reaper. Note it does NOT include the preview-placement component: it is
+# the one preview workload that must run on a production node, because its job
+# includes bringing the preview node back from zero.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: preview-shared
+
+resources:
+  - reaper.yml

@@ -14,9 +14,9 @@ variable "name_prefix" {
 }
 
 variable "kubernetes_version" {
-  description = "EKS Kubernetes version."
+  description = "EKS Kubernetes version. Must be >= the live control plane's version for every cluster using it — EKS has no downgrade path, so a lower value fails the apply rather than changing anything."
   type        = string
-  default     = "1.34"
+  default     = "1.36"
 }
 
 variable "vpc_cidr" {
@@ -130,5 +130,8 @@ variable "bedrock_namespace_service_accounts" {
     "dash:bedrock-invoker",
     "forecastor:bedrock-invoker",
     "modeler:bedrock-invoker",
+    # Per-PR preview namespaces (clusters/preview/). Wildcard — requires
+    # assume_role_condition_test = "StringLike" in bedrock.tf.
+    "preview-*:bedrock-invoker",
   ]
 }

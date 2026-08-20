@@ -1,0 +1,60 @@
+# Drives the shared preview datastore tier. One Application per service
+# directory under clusters/preview-shared/, all landing in the single
+# `preview-shared` namespace.
+#
+# Deliberately separate from the per-PR ApplicationSet (Phase 4, pullRequest
+# generator): this tier is long-lived and its lifecycle is git, whereas a
+# preview's lifecycle is a PR label. Keeping them apart means reaping previews
+# can never take the datastores down with them.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: preview-shared-services
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+
+  generators:
+    - git:
+        repoURL: https://github.com/FinAIance/finaiance-iac
+        revision: HEAD
+        directories:
+          - path: clusters/preview-shared/*
+          # Not an Application: a kustomize Component cannot be built as a
+          # standalone root, so an Application pointed at it would fail to sync.
+          - path: clusters/preview-shared/components
+            exclude: true
+
+  template:
+    metadata:
+      name: 'preview-shared-{{.path.basename}}'
+      namespace: argocd
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/FinAIance/finaiance-iac
+        targetRevision: HEAD
+        path: '{{.path.path}}'
+      destination:
+        server: https://kubernetes.default.svc
+        # Set explicitly so CreateNamespace=true knows what to create — no
+        # overlay ships a Namespace object of its own (see the delete patches).
+        namespace: preview-shared
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
+          - RespectIgnoreDifferences=true
+      ignoreDifferences:
+        - group: external-secrets.io
+          kind: ExternalSecret
+          jqPathExpressions:
+            - .spec.data[].remoteRef.conversionStrategy
+            - .spec.data[].remoteRef.decodingStrategy
+            - .spec.data[].remoteRef.metadataPolicy

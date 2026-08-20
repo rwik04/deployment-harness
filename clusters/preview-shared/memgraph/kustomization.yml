@@ -1,0 +1,53 @@
+# Memgraph for the shared preview tier.
+#
+# Added because `knowledge` hardcodes a bolt:// URL to it and would otherwise
+# read and write the PRODUCTION graph from inside a preview.
+#
+# One instance for all previews, not one per PR: Memgraph 3.11 Community has no
+# multi-tenancy (multiple databases are an Enterprise feature), so per-PR
+# isolation is not available at any sensible price. Graph state is therefore
+# COMMON across previews — fine for exercising code paths, wrong if a PR needs
+# isolated graph data. The escape hatch is a throwaway instance per preview
+# behind a label; it is small enough for that to be viable.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: preview-shared
+
+resources:
+  - ../../../k8s/memgraph
+
+components:
+  - ../components/preview-placement
+
+patches:
+  - target:
+      kind: Namespace
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: memgraph
+  - target:
+      kind: ClusterSecretStore
+      name: memgraph-secret-store
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: preview-memgraph-secret-store
+      - op: replace
+        path: /spec/provider/infisical/secretsScope/environmentSlug
+        value: staging
+  - target:
+      kind: ExternalSecret
+    patch: |-
+      - op: replace
+        path: /spec/secretStoreRef/name
+        value: preview-memgraph-secret-store
+  - target:
+      kind: StatefulSet
+    patch: |-
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+        value: 5Gi

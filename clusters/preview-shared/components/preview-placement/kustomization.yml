@@ -1,0 +1,30 @@
+# Shared placement rules for every preview-shared workload.
+#
+# Two halves, both required:
+#   * nodeSelector pins the pod to the preview node group (label set in
+#     infra/cluster/eks.tf), so the shared tier can never drift onto a
+#     production node and consume capacity there.
+#   * the toleration lets it past that group's `env=preview:NoSchedule` taint.
+#     Without the taint, production pods would be free to schedule onto the
+#     preview node and would be evicted whenever the reaper scales it to zero.
+#
+# `kind` is matched as a regex, so this one patch covers all three workload
+# kinds and stays valid in overlays that only contain some of them.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+patches:
+  - target:
+      kind: "StatefulSet|Deployment|Job"
+    patch: |-
+      - op: add
+        path: /spec/template/spec/nodeSelector
+        value:
+          workload: preview
+      - op: add
+        path: /spec/template/spec/tolerations
+        value:
+          - key: env
+            operator: Equal
+            value: preview
+            effect: NoSchedule

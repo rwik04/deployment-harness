@@ -64,3 +64,24 @@ variable "static_site_price_class" {
   type        = string
   default     = "PriceClass_100"
 }
+
+variable "github_preview_repositories" {
+  description = "GitHub repositories whose pull_request workflows may assume the preview ECR-push role. Full org/repo, no wildcards — this is the only thing standing between a PR in any repo and push access to production image repositories."
+  type        = list(string)
+  default     = ["FinAIance/finaiance-iac"]
+}
+
+variable "github_preview_services" {
+  description = "ECR repositories the preview workflow is allowed to push to. Keep it to the services a preview actually runs."
+  type        = list(string)
+  default = [
+    "agents-ui",
+    "agents-backend",
+    "dash-service",
+    "flash-service",
+    "querier-service",
+    "deep-research",
+    "knowledge",
+    "meridian-api",
+  ]
+}

@@ -1,0 +1,42 @@
+# The price of sharing a control plane and a node with production.
+#
+# Without a quota a runaway preview competes for the same node capacity and the
+# same API server as production. The limits are deliberately generous enough
+# for a real preview (~3Gi) and tight enough that a leak trips the quota rather
+# than the node's memory.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: preview-quota
+spec:
+  hard:
+    # A full preview measures 1.57 cpu / 6.4Gi across 11 deployments, so these
+    # sit roughly 50% above the real figure — enough headroom for a service to
+    # grow, tight enough that a leak trips the quota before it trips the node.
+    requests.cpu: "3"
+    requests.memory: 10Gi
+    limits.cpu: "16"
+    limits.memory: 24Gi
+    pods: "40"
+    persistentvolumeclaims: "0"   # previews are stateless; state lives in the shared tier
+
+---
+
+# Anything that forgets to declare resources still gets bounded, which is what
+# stops one unconstrained pod from consuming the whole quota.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: preview-limits
+spec:
+  limits:
+    - type: Container
+      default:
+        cpu: 500m
+        memory: 512Mi
+      defaultRequest:
+        cpu: 50m
+        memory: 128Mi
+      max:
+        cpu: "2"
+        memory: 4Gi

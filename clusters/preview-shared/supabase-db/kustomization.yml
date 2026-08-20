@@ -1,0 +1,87 @@
+# Postgres for the shared preview tier — ONLY the database, not the rest of
+# the Supabase stack.
+#
+# Why just supabase-db: auth (GoTrue) and rest (PostgREST) are per-PR, not
+# shared. The app schemas declare foreign keys into auth.users
+# (k8s/supabase/supabase-db/volumes/application_dbs/{04-dash,16-tasks,
+# 17-knowledge,18-connectors}.sql) and Postgres has no cross-database foreign
+# keys, so each preview's `auth` schema must live inside that preview's own
+# database — which means its own GoTrue writing to it. Those come from the
+# per-PR overlay in Phase 4, not from here.
+#
+# What this instance provides: one Postgres server that holds every per-PR
+# database, plus the CLUSTER-WIDE objects those databases depend on. Postgres
+# roles are cluster-scoped rather than per-database, so `supabase_admin`,
+# `authenticator`, `supabase_auth_admin` and friends must exist on the server
+# before `CREATE DATABASE pr_<n> TEMPLATE preview_golden` produces something
+# usable. That is what the retained migration Job below is for.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: preview-shared
+
+resources:
+  - ../../../k8s/supabase/supabase-db
+  # Referenced as a directory (kustomize refuses bare files outside the overlay
+  # root) rather than duplicated: the ExternalSecret's key list lives at the
+  # supabase namespace level, and pulling it in here keeps the preview tier
+  # automatically in sync as production gains keys.
+  - ../../../k8s/supabase/secret-store
+
+components:
+  - ../components/preview-placement
+
+patches:
+  # Cluster-scoped object — must not collide with the production store.
+  - target:
+      kind: ClusterSecretStore
+      name: supabase-secret-store
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: preview-supabase-secret-store
+      - op: replace
+        path: /spec/provider/infisical/secretsScope/environmentSlug
+        value: staging
+  - target:
+      kind: ExternalSecret
+      name: supabase-external-secret
+    patch: |-
+      - op: replace
+        path: /spec/secretStoreRef/name
+        value: preview-supabase-secret-store
+
+  # The app-schema migration is a PreSync hook whose initContainer blocks on
+  # `http://auth:9999/health` — GoTrue, which by design does not exist in this
+  # tier. It would wait forever and wedge the sync. The same SQL is applied by
+  # the Phase 3 golden-template build, which stands up a throwaway GoTrue for
+  # exactly this reason. The wave-5 init Job is KEPT: it creates the
+  # cluster-wide roles every per-PR database needs.
+  - target:
+      kind: Job
+      name: supabase-app-migration
+    patch: |-
+      $patch: delete
+      apiVersion: batch/v1
+      kind: Job
+      metadata:
+        name: supabase-app-migration
+
+  # `wait-for-vector` hardcodes vector.supabase.svc.cluster.local — a
+  # fully-qualified reference that would resolve to the PRODUCTION log shipper
+  # from this namespace. Previews neither need it nor should reach across into
+  # production to start. The `test` op makes this fail loudly if the
+  # initContainer order in the base ever changes, rather than silently
+  # deleting the wrong one.
+  - target:
+      kind: StatefulSet
+      name: supabase-db
+    patch: |-
+      - op: test
+        path: /spec/template/spec/initContainers/2/name
+        value: wait-for-vector
+      - op: remove
+        path: /spec/template/spec/initContainers/2
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+        value: 20Gi
