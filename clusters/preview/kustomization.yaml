@@ -14,6 +14,19 @@
 #   * Nothing stateful. Postgres, ClickHouse, Qdrant, Typesense, Redis and
 #     MinIO all come from `preview-shared`, isolated per PR by database name or
 #     key prefix. That is what keeps a preview at ~3Gi instead of ~23Gi.
+# NOTE THE EXTENSION: kustomization.yaml, not .yml.
+#
+# ArgoCD applies spec.source.kustomize options (images, namespace, patches)
+# by EDITING this file in the checkout before building, and it looks for
+# `kustomization.yaml` specifically. With a .yml name it fails to generate
+# manifests at all:
+#
+#   failed to load kustomization.yaml: open .../clusters/preview/kustomization.yaml:
+#   no such file or directory
+#
+# which reads like a missing path rather than a filename mismatch. Every
+# overlay under clusters/preview-shared/ keeps .yml safely, because those
+# Applications carry no kustomize block for ArgoCD to edit.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
