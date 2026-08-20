@@ -27,7 +27,7 @@ resource "aws_ecr_lifecycle_policy" "cleanup_policy" {
   # class". Terraform cannot catch that; only the API validates the document.
   #
   # So preview images get exactly one rule, and it is age-based rather than
-  # count-based: previews live an hour, so a 3-day window is generous, and
+  # count-based: previews live an hour, so a 5-day window is generous, and
   # bounding by time means a burst of builds cannot leave stale images behind
   # the way a count cap can when a repository goes quiet.
   #
@@ -39,13 +39,13 @@ resource "aws_ecr_lifecycle_policy" "cleanup_policy" {
     rules = [
       {
         rulePriority = 1
-        description  = "Expire preview images after 3 days"
+        description  = "Expire preview images after 5 days"
         selection = {
           tagStatus     = "tagged"
           tagPrefixList = ["pr-"]
           countType     = "sinceImagePushed"
           countUnit     = "days"
-          countNumber   = 3
+          countNumber   = 5
         }
         action = {
           type = "expire"
