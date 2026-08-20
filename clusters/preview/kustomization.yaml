@@ -100,19 +100,45 @@ replicas:
 
 patches:
   # Four bases ship a ServiceAccount called `bedrock-invoker`, one per
-  # namespace. Collapsing eight services into one preview namespace turns those
-  # into one ID and kustomize aborts with "namespace transformation produces ID
-  # conflict". Targeting by kind+name with no namespace deletes all four;
-  # bedrock-serviceaccount.yml puts a single one back.
-  - target:
-      kind: ServiceAccount
-      name: bedrock-invoker
+  # namespace. ArgoCD applies every namespaced resource into the Application's
+  # destination namespace, so collapsing eight services into one preview
+  # namespace turns those four into a single ID and they fight over it.
+  #
+  # Each delete is pinned to the base's OWN namespace. A blanket kind+name target
+  # with no namespace looks tidier and is what was here first, but it also
+  # matches bedrock-serviceaccount.yml — which declares no namespace — so the
+  # replacement was deleted alongside the four it was meant to replace. The build
+  # still succeeded and every Deployment mounting the SA then sat at zero pods
+  # with `error looking up service account ...: serviceaccount "bedrock-invoker"
+  # not found`, which reads like an RBAC problem and is really a patch that
+  # matched one resource too many.
+  #
+  # Only these four are in the preview resource set; k8s/forecastor and
+  # k8s/modeler ship one too but are not included here.
+  - target: { kind: ServiceAccount, name: bedrock-invoker, namespace: agents-backend }
     patch: |-
       $patch: delete
       apiVersion: v1
       kind: ServiceAccount
-      metadata:
-        name: bedrock-invoker
+      metadata: { name: bedrock-invoker, namespace: agents-backend }
+  - target: { kind: ServiceAccount, name: bedrock-invoker, namespace: dash }
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata: { name: bedrock-invoker, namespace: dash }
+  - target: { kind: ServiceAccount, name: bedrock-invoker, namespace: deep-research }
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata: { name: bedrock-invoker, namespace: deep-research }
+  - target: { kind: ServiceAccount, name: bedrock-invoker, namespace: querier }
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata: { name: bedrock-invoker, namespace: querier }
 
   # --- Objects a preview must not own -------------------------------------
   # Namespaces: the ApplicationSet sets `destination.namespace` and syncs with
