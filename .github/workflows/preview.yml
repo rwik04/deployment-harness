@@ -109,13 +109,21 @@ jobs:
       - name: Build and push
         run: |
           set -euo pipefail
-          IMAGE="$ECR_REGISTRY/${{ inputs.ecr_repository }}:${{ steps.pr.outputs.tag }}"
-          docker build -t "$IMAGE" \
+          REPO_URI="$ECR_REGISTRY/${{ inputs.ecr_repository }}"
+          IMAGE="$REPO_URI:${{ steps.pr.outputs.tag }}"
+          # Second, MOVING tag: pr-<n> with no SHA. Another repo's PR can link
+          # to this one by label (with:<repo>:<n>) — see the templatePatch in
+          # k8s/argocd/preview-applicationset.yml — and a label cannot name a
+          # SHA that changes on every push, so the link targets this tag and
+          # always follows the latest build.
+          MOVING="$REPO_URI:pr-${{ github.event.pull_request.number }}"
+          docker build -t "$IMAGE" -t "$MOVING" \
             -f "${{ inputs.dockerfile }}" \
             --build-arg NEXT_PUBLIC_API_URL="${{ steps.pr.outputs.api }}" \
             --build-arg NEXT_PUBLIC_SUPABASE_URL="${{ steps.pr.outputs.supa }}" \
             "${{ inputs.build_context }}"
           docker push "$IMAGE"
+          docker push "$MOVING"
 
       # Adding the label is what creates the environment. Idempotent, which is
       # what makes re-running this workflow work as a regenerate button.

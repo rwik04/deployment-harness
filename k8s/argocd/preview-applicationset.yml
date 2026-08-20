@@ -129,6 +129,7 @@ spec:
           namespace: 'preview-{{.slug}}-{{.number}}'
           # Tag convention is set by .github/workflows/preview.yml. Change it
           # there and change it here — a mismatch shows as ImagePullBackOff.
+          # Extra images for linked PRs are appended by templatePatch below.
           images:
             - '548772673111.dkr.ecr.us-east-1.amazonaws.com/{{.ecr}}:pr-{{.number}}-{{.head_sha}}'
           # ONE patch. Every other per-PR value is derived from this ConfigMap
@@ -192,3 +193,40 @@ spec:
             - .spec.data[].remoteRef.conversionStrategy
             - .spec.data[].remoteRef.decodingStrategy
             - .spec.data[].remoteRef.metadataPolicy
+
+  # LINKING A PR TO ANOTHER REPO'S PR
+  #
+  # A frontend change often needs an unmerged backend change. Generators cannot
+  # correlate PRs across repositories — each only ever sees its own — so the
+  # dependency has to be declared, and a label is the only per-PR channel the
+  # generator exposes:
+  #
+  #   label:  with:agents_backend:45
+  #
+  # appends agents-backend:pr-45 to this preview's image overrides. Repeat the
+  # label for several dependencies.
+  #
+  # It lives in templatePatch rather than in `template` above because
+  # templatePatch is templated as TEXT: Go control flow cannot appear inside a
+  # YAML sequence in `template`, since kustomize and the API server both parse
+  # that as YAML before ArgoCD ever renders it.
+  #
+  # The linked tag is the MOVING one CI pushes per PR (pr-45, no SHA) — a label
+  # cannot know a SHA that changes on every push, so the link follows that PR's
+  # latest build, which is the intent. A label naming a PR with no build yet
+  # shows as ImagePullBackOff on that one deployment: visible and specific,
+  # which beats silently running production's copy.
+  templatePatch: |
+    spec:
+      source:
+        kustomize:
+          images:
+            - '548772673111.dkr.ecr.us-east-1.amazonaws.com/{{.ecr}}:pr-{{.number}}-{{.head_sha}}'
+          {{- $reg := "548772673111.dkr.ecr.us-east-1.amazonaws.com" }}
+          {{- $ecr := dict "agents_backend" "agents-backend" "agents_ui" "agents-ui" "Dash" "dash-service" "Flash" "flash-service" "querier" "querier-service" "deep-research" "deep-research" "knowledge" "knowledge" "meridian" "meridian-api" }}
+          {{- range .labels }}
+          {{- $p := splitList ":" . }}
+          {{- if and (eq (len $p) 3) (eq (index $p 0) "with") (hasKey $ecr (index $p 1)) }}
+            - '{{ $reg }}/{{ index $ecr (index $p 1) }}:pr-{{ index $p 2 }}'
+          {{- end }}
+          {{- end }}
