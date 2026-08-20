@@ -1,0 +1,101 @@
+# Creates this PR's slice of the shared datastore tier, as an ArgoCD PreSync
+# hook so it completes before any pod that needs it starts.
+#
+# Every statement is idempotent, because a hook re-runs on every sync of the
+# Application — a resync must not wipe a developer's test data. That is why the
+# database clone is guarded by an existence check rather than written as a
+# drop-and-recreate: re-syncing a preview keeps the data, and only the reaper
+# (Phase 6) ever removes it.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: preview-provision
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      nodeSelector:
+        workload: preview
+      tolerations:
+        - key: env
+          operator: Equal
+          value: preview
+          effect: NoSchedule
+      containers:
+        - name: provision
+          image: supabase/postgres:15.8.1.060
+          env:
+            - name: PGHOST
+              value: supabase-db.preview-shared.svc.cluster.local
+            - name: PGPORT
+              value: "5432"
+            - name: PGUSER
+              value: supabase_admin
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: supabase-secrets
+                  key: POSTGRES_PASSWORD
+          envFrom:
+            - configMapRef:
+                name: preview-params
+          command:
+            - sh
+            - -euc
+            - |
+              echo "==> provisioning ${PR_DATABASE}"
+
+              # Same advisory lock the nightly golden-template build takes.
+              # Without it, a preview created while that job is swapping the
+              # template fails with "source database is being accessed by
+              # other users". Advisory, so it frees itself if we die.
+              psql -d _supabase -v ON_ERROR_STOP=1 \
+                   -c "SELECT pg_advisory_lock(8145121)" >/dev/null
+
+              if psql -d _supabase -v ON_ERROR_STOP=1 -tAc \
+                   "SELECT 1 FROM pg_database WHERE datname = '${PR_DATABASE}'" | grep -qx 1; then
+                echo "database already exists — leaving it and its data alone"
+              else
+                # The clone is a file copy of a frozen template, not a
+                # migration run: about a second. See
+                # clusters/preview-shared/golden-template/ for why the template
+                # has to be frozen for this to work at all.
+                psql -d _supabase -v ON_ERROR_STOP=1 \
+                     -c "CREATE DATABASE \"${PR_DATABASE}\" TEMPLATE preview_golden"
+                # pg_database carries no creation timestamp, so stamp one into
+                # the shared comment. The reaper's data TTL reads this; without
+                # it an orphaned database has no discernible age and is kept
+                # rather than guessed at.
+                psql -d _supabase -v ON_ERROR_STOP=1 \
+                     -c "COMMENT ON DATABASE \"${PR_DATABASE}\" IS 'preview pr=${PR_NUMBER} created=$(date -u +%Y-%m-%dT%H:%M:%SZ)'"
+                echo "cloned from preview_golden"
+              fi
+
+              # Fail loudly rather than let the app start against an empty
+              # database and produce confusing 500s.
+              psql -d "${PR_DATABASE}" -v ON_ERROR_STOP=1 -tAc \
+                "SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'auth')
+                              AND (SELECT count(*) FROM pg_tables WHERE schemaname = 'public') > 0
+                             THEN 'ok' ELSE 'incomplete clone' END" | grep -qx ok
+
+              echo "==> clickhouse database"
+              # ClickHouse isolates per PR by database, same as Postgres.
+              wget -q -O- --post-data="CREATE DATABASE IF NOT EXISTS \`${PR_DATABASE}\`" \
+                "http://clickhouse.preview-shared.svc.cluster.local:8123/" || \
+                echo "WARN: clickhouse provisioning failed (non-fatal)"
+
+              # Qdrant/Typesense collections, the MinIO bucket and Redis keys
+              # are created lazily by the app under the ${PR_PREFIX} prefix —
+              # there is nothing to pre-create, and pre-creating them would
+              # just be another thing to keep in step with the app.
+              echo "provisioned ${PR_DATABASE} (prefix ${PR_PREFIX})"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi

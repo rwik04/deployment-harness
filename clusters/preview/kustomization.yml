@@ -1,0 +1,343 @@
+# One PR = one Application = this kustomize root, rendered into
+# `preview-pr-<n>`. Phase 5's ApplicationSet supplies the namespace, the image
+# tags, and a single patch over the `preview-params` ConfigMap; every other
+# per-PR value is derived from that ConfigMap by the `replacements:` block at
+# the bottom, so the ApplicationSet stays readable.
+#
+# WHAT A PREVIEW CONTAINS, AND WHY
+#
+#   * Its own Supabase edge — gotrue + postgrest + kong. Not a luxury: the app
+#     schemas declare foreign keys into `auth.users`, Postgres has no
+#     cross-database foreign keys, so each preview's `auth` schema lives in its
+#     own database and needs its own GoTrue writing to it.
+#   * The services under test (agents-backend, agents-ui).
+#   * Nothing stateful. Postgres, ClickHouse, Qdrant, Typesense, Redis and
+#     MinIO all come from `preview-shared`, isolated per PR by database name or
+#     key prefix. That is what keeps a preview at ~3Gi instead of ~23Gi.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  # Per-PR Supabase edge.
+  - ../../k8s/supabase/supabase-auth
+  - ../../k8s/supabase/supabase-rest
+  - ../../k8s/supabase/supabase-kong
+  # Brings the ExternalSecret that materialises `supabase-secrets`. Its
+  # ClusterSecretStore is deleted below — preview-shared owns that one.
+  - ../../k8s/supabase/secret-store
+  # Services under test.
+  - ../../k8s/agents-backend
+  - ../../k8s/agents-ui
+  # Preview-local.
+  - params.yml
+  - provision-job.yml
+  - ingress.yml
+  - quota.yml
+
+components:
+  - ../preview-shared/components/preview-placement
+
+# Previews never autoscale and never need more than one of anything. The HPAs
+# are deleted outright further down; this covers the Deployments themselves.
+replicas:
+  - name: agents-backend
+    count: 1
+  - name: agents-ui
+    count: 1
+  - name: supabase-auth
+    count: 1
+  - name: supabase-rest
+    count: 1
+  - name: supabase-kong
+    count: 1
+
+patches:
+  # --- Objects a preview must not own -------------------------------------
+  # Namespaces: the ApplicationSet sets `destination.namespace` and syncs with
+  # CreateNamespace=true. A base Namespace object here would make every open PR
+  # claim the same cluster-scoped name.
+  - target:
+      kind: Namespace
+      name: agents-backend
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: agents-backend
+  - target:
+      kind: Namespace
+      name: agents-ui
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: agents-ui
+
+  # ClusterSecretStores are cluster-scoped: one per preview would collide.
+  # clusters/preview-shared/secret-stores owns them; the ExternalSecrets below
+  # are repointed at those fixed names.
+  - target:
+      kind: ClusterSecretStore
+      name: agents-backend-secret-store
+    patch: |-
+      $patch: delete
+      apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      metadata:
+        name: agents-backend-secret-store
+  - target:
+      kind: ClusterSecretStore
+      name: agents-ui-secret-store
+    patch: |-
+      $patch: delete
+      apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      metadata:
+        name: agents-ui-secret-store
+  - target:
+      kind: ClusterSecretStore
+      name: supabase-secret-store
+    patch: |-
+      $patch: delete
+      apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      metadata:
+        name: supabase-secret-store
+
+  # Production ingresses (api.finaiance.com, app.finaiance.com, and kong's).
+  # ingress.yml replaces all three with preview hosts.
+  - target:
+      kind: Ingress
+      name: agents-backend-ingress-alb
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: agents-backend-ingress-alb
+  - target:
+      kind: Ingress
+      name: agents-ui-ingress-alb
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: agents-ui-ingress-alb
+  - target:
+      kind: Ingress
+      name: supabase-kong-ingress-alb
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: supabase-kong-ingress-alb
+
+  # A preview that autoscales is a preview that costs money for no reason.
+  - target:
+      kind: HorizontalPodAutoscaler
+    patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: agents-backend
+
+  # --- Repoint secret consumers at the shared preview stores --------------
+  - target:
+      kind: ExternalSecret
+      name: agents-backend-external-secret
+    patch: |-
+      - op: replace
+        path: /spec/secretStoreRef/name
+        value: preview-agents-backend-secret-store
+  - target:
+      kind: ExternalSecret
+      name: agents-ui-external-secret
+    patch: |-
+      - op: replace
+        path: /spec/secretStoreRef/name
+        value: preview-agents-ui-secret-store
+  - target:
+      kind: ExternalSecret
+      name: "supabase-external-secret|agents-backend-supabase-jwt"
+    patch: |-
+      - op: replace
+        path: /spec/secretStoreRef/name
+        value: preview-supabase-secret-store
+
+  # --- Break dependencies on services previews do not run -----------------
+  # kong blocks on `analytics:4000`, which is part of the full Supabase stack
+  # and absent here. `test` guards the index so this fails loudly if the base
+  # ever gains another initContainer ahead of it.
+  - target:
+      kind: Deployment
+      name: supabase-kong
+    patch: |-
+      - op: test
+        path: /spec/template/spec/initContainers/0/name
+        value: wait-for-analytics
+      - op: remove
+        path: /spec/template/spec/initContainers/0
+
+  # --- Point the edge at THIS PR's database -------------------------------
+  # Both build their connection string from $(POSTGRES_DB), so swapping that
+  # one entry from a secret reference to a literal redirects the whole URI.
+  # The literal is a placeholder; `replacements:` sets the real value.
+  # Strategic merge, not JSON6902: env lists merge on `name`, so this targets
+  # the right entry without hardcoding an index that a base edit would shift.
+  # `valueFrom: null` deletes the secret reference — an env entry carrying both
+  # `value` and `valueFrom` is rejected by the API server.
+  - target:
+      kind: Deployment
+      name: supabase-auth
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: supabase-auth
+      spec:
+        template:
+          spec:
+            containers:
+              - name: gotrue
+                env:
+                  - name: POSTGRES_DB
+                    value: PLACEHOLDER_DB
+                    valueFrom: null
+  - target:
+      kind: Deployment
+      name: supabase-rest
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: supabase-rest
+      spec:
+        template:
+          spec:
+            containers:
+              - name: postgrest
+                env:
+                  - name: POSTGRES_DB
+                    value: PLACEHOLDER_DB
+                    valueFrom: null
+
+  # --- Per-PR overrides for the app services ------------------------------
+  # These are appended as `env` entries, which Kubernetes resolves AHEAD of the
+  # `envFrom` secret the base uses. That is what makes per-PR wiring possible
+  # without creating an Infisical environment per PR.
+  - target:
+      kind: Deployment
+      name: agents-backend
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: POSTGRES_DB, value: PLACEHOLDER_DB }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: POSTGRES_HOST, value: supabase-db.preview-shared.svc.cluster.local }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: SUPABASE_URL, value: PLACEHOLDER_SUPABASE_URL }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: QDRANT_URL, value: "http://qdrant.preview-shared.svc.cluster.local:6333" }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: QDRANT_COLLECTION_PREFIX, value: PLACEHOLDER_PREFIX }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: REDIS_HOST, value: redis.preview-shared.svc.cluster.local }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: CLICKHOUSE_URL, value: "http://clickhouse.preview-shared.svc.cluster.local:8123" }
+
+  # agents-ui: see the NEXT_PUBLIC caveat in this directory's README — these
+  # take effect only for values the app reads at runtime.
+  - target:
+      kind: Deployment
+      name: agents-ui
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: BACKEND_URL, value: PLACEHOLDER_API_URL }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: NEXT_PUBLIC_API_URL, value: PLACEHOLDER_API_URL }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: NEXT_PUBLIC_SUPABASE_URL, value: PLACEHOLDER_SUPABASE_URL }
+
+  # GoTrue's redirect target must be the preview's own front end, or every
+  # magic-link and OAuth callback lands on production.
+  - target:
+      kind: Deployment
+      name: supabase-auth
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: supabase-auth
+      spec:
+        template:
+          spec:
+            containers:
+              - name: gotrue
+                env:
+                  - name: GOTRUE_SITE_URL
+                    value: PLACEHOLDER_APP_URL
+                    valueFrom: null
+
+# Fan the six values in preview-params out to every place that needs them.
+# Kustomize cannot concatenate strings, which is why params.yml stores both
+# bare hosts and full URLs rather than deriving one from the other.
+replacements:
+  - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_DATABASE }
+    targets:
+      - select: { kind: Deployment, name: supabase-auth }
+        fieldPaths: ["spec.template.spec.containers.[name=gotrue].env.[name=POSTGRES_DB].value"]
+      - select: { kind: Deployment, name: supabase-rest }
+        fieldPaths: ["spec.template.spec.containers.[name=postgrest].env.[name=POSTGRES_DB].value"]
+      - select: { kind: Deployment, name: agents-backend }
+        fieldPaths: ["spec.template.spec.containers.[name=agents-backend].env.[name=POSTGRES_DB].value"]
+
+  - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_PREFIX }
+    targets:
+      - select: { kind: Deployment, name: agents-backend }
+        fieldPaths: ["spec.template.spec.containers.[name=agents-backend].env.[name=QDRANT_COLLECTION_PREFIX].value"]
+
+  - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_SUPABASE_URL }
+    targets:
+      - select: { kind: Deployment, name: agents-backend }
+        fieldPaths: ["spec.template.spec.containers.[name=agents-backend].env.[name=SUPABASE_URL].value"]
+      - select: { kind: Deployment, name: agents-ui }
+        fieldPaths: ["spec.template.spec.containers.[name=agents-ui].env.[name=NEXT_PUBLIC_SUPABASE_URL].value"]
+
+  - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_API_URL }
+    targets:
+      - select: { kind: Deployment, name: agents-ui }
+        fieldPaths:
+          - "spec.template.spec.containers.[name=agents-ui].env.[name=BACKEND_URL].value"
+          - "spec.template.spec.containers.[name=agents-ui].env.[name=NEXT_PUBLIC_API_URL].value"
+
+  - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_APP_URL }
+    targets:
+      - select: { kind: Deployment, name: supabase-auth }
+        fieldPaths: ["spec.template.spec.containers.[name=gotrue].env.[name=GOTRUE_SITE_URL].value"]
+
+  - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_APP_HOST }
+    targets:
+      - select: { kind: Ingress, name: preview-ingress }
+        fieldPaths: ["spec.rules.0.host"]
+  - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_API_HOST }
+    targets:
+      - select: { kind: Ingress, name: preview-ingress }
+        fieldPaths: ["spec.rules.1.host"]
+  - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_SUPABASE_HOST }
+    targets:
+      - select: { kind: Ingress, name: preview-ingress }
+        fieldPaths: ["spec.rules.2.host"]

@@ -1,0 +1,26 @@
+# The ONLY per-PR values in this overlay. Everything else is derived from these
+# by the `replacements:` block in kustomization.yml, so the ApplicationSet
+# (Phase 5) has exactly one patch to apply rather than a dozen.
+#
+# The values below are placeholders that make `kubectl kustomize` produce a
+# coherent manifest for review; a real preview never uses them.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: preview-params
+data:
+  PR_NUMBER: "0"
+  # Underscored — Postgres database names cannot contain hyphens unquoted.
+  PR_DATABASE: "pr_0"
+  # Prefix for the datastores that isolate by naming rather than by database:
+  # Qdrant/Typesense collections, MinIO buckets, Redis keys.
+  PR_PREFIX: "pr_0_"
+  PR_APP_HOST: "pr-0.preview.finaiance.com"
+  PR_API_HOST: "api-pr-0.preview.finaiance.com"
+  PR_SUPABASE_HOST: "supa-pr-0.preview.finaiance.com"
+  # Full URLs as well as bare hosts: the Ingress wants a hostname, the app env
+  # wants a scheme. Storing both keeps every replacement a whole-value swap
+  # instead of a fragile substring edit.
+  PR_APP_URL: "https://pr-0.preview.finaiance.com"
+  PR_API_URL: "https://api-pr-0.preview.finaiance.com"
+  PR_SUPABASE_URL: "https://supa-pr-0.preview.finaiance.com"

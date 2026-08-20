@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - secret-store.yml
   - applicationset.yml
+  - preview-applicationset.yml

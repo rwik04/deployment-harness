@@ -1,0 +1,61 @@
+# Three hostnames per preview, all under the `*.preview.finaiance.com` wildcard
+# cert created in Phase 1:
+#
+#   pr-<n>.preview       -> agents-ui       (the link posted on the PR)
+#   api-pr-<n>.preview   -> agents-backend
+#   supa-pr-<n>.preview  -> kong            (the browser talks to it directly
+#                                            for auth, so it must be public)
+#
+# No `certificate-arn` annotation on purpose: with none set, the AWS Load
+# Balancer Controller discovers the matching ACM certificate from the host
+# names. That avoids pinning an ARN this overlay cannot know, and the wildcard
+# cert covers every preview host without any Terraform change per PR.
+#
+# COST/ISOLATION DECISION, still open: this joins the production ALB's
+# IngressGroup, which is free but shares production's finite listener-rule
+# budget (20 of 100 used today, and each preview adds 3). Switching
+# group.name to `preview-public` gives previews their own ALB and full
+# isolation for roughly $18/month.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: preview-ingress
+  annotations:
+    alb.ingress.kubernetes.io/group.name: finaiance-public
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+spec:
+  ingressClassName: alb
+  rules:
+    - host: pr-0.preview.finaiance.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: agents-ui
+                port:
+                  number: 3000
+    - host: api-pr-0.preview.finaiance.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: agents-backend-service
+                port:
+                  number: 8000
+    - host: supa-pr-0.preview.finaiance.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kong
+                port:
+                  number: 8000

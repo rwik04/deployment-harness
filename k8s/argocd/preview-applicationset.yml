@@ -1,0 +1,146 @@
+# Per-PR preview environments — one Application per open PR carrying the
+# `preview` label.
+#
+# Lives here rather than under clusters/ because an ApplicationSet has to sit
+# in the argocd namespace, and k8s/argocd is this cluster's ArgoCD bootstrap.
+#
+# THE LABEL IS THE TTL
+#
+# The pullRequest generator deletes an Application the moment its PR stops
+# matching — closed, merged, or simply no longer carrying the label. That is
+# the whole teardown mechanism: the Phase 6 reaper does not delete anything
+# itself, it just removes the label after an hour and lets ArgoCD do the work.
+# Re-adding the label is the regenerate button.
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# DECISION REQUIRED BEFORE THIS IS USEFUL: which repository's PRs?
+#
+# This is wired to finaiance-iac because that is the only repository referenced
+# anywhere in this codebase and the only one ArgoCD holds credentials for. But
+# the application code lives elsewhere — agents-backend, agents-ui and the rest
+# ship as ECR images — so an IaC PR is not the thing you actually want to
+# preview. (This repo also barely uses PRs: 4 merges across 1556 commits.)
+#
+# To preview application changes, add one generator block per app repository,
+# following the commented example below. A generator may watch repo A while the
+# Application's `source` still points at THIS repo for the manifests — only the
+# image tag comes from the app PR. Each app repo additionally needs:
+#   * an ArgoCD repository credential, and
+#   * the `github-preview-token` PAT to have read access to it.
+# ─────────────────────────────────────────────────────────────────────────────
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: preview-pr
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+
+  # An Application removed by this generator takes its namespace with it, and
+  # with it every preview pod. The per-PR database outlives that on purpose —
+  # see the data TTL in clusters/preview-shared/reaper.
+  generators:
+    - pullRequest:
+        github:
+          owner: FinAIance
+          repo: finaiance-iac
+          tokenRef:
+            secretName: github-preview-token
+            key: token
+          # Only labelled PRs get an environment. Without this every open PR —
+          # including drafts and dependabot — would hold a preview up, which is
+          # exactly the cost leak the 1-hour TTL exists to prevent.
+          labels:
+            - preview
+        # Default is 30 minutes, which makes adding the label feel broken.
+        requeueAfterSeconds: 60
+
+    # - pullRequest:
+    #     github:
+    #       owner: FinAIance
+    #       repo: agents-backend
+    #       tokenRef: { secretName: github-preview-token, key: token }
+    #       labels: [preview]
+    #     requeueAfterSeconds: 60
+
+  template:
+    metadata:
+      name: 'preview-pr-{{.number}}'
+      namespace: argocd
+      labels:
+        preview.finaiance.com/pr: '{{.number}}'
+      # No resources-finalizer here, deliberately: previews are disposable and
+      # a stuck finalizer on a namespace nobody owns is worse than an orphaned
+      # object the reaper will collect anyway.
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/FinAIance/finaiance-iac
+        targetRevision: HEAD
+        path: clusters/preview
+        kustomize:
+          namespace: 'preview-pr-{{.number}}'
+          # Tag convention is set by .github/workflows/preview.yml. If you
+          # change it there, change it here — a mismatch shows as ImagePullBackOff.
+          images:
+            - '548772673111.dkr.ecr.us-east-1.amazonaws.com/agents-backend:pr-{{.number}}-{{.head_sha}}'
+            - '548772673111.dkr.ecr.us-east-1.amazonaws.com/agents-ui:pr-{{.number}}-{{.head_sha}}'
+          # ONE patch. Every other per-PR value is derived from this ConfigMap
+          # by the replacements: block in clusters/preview/kustomization.yml.
+          patches:
+            - target:
+                kind: ConfigMap
+                name: preview-params
+              patch: |-
+                - op: replace
+                  path: /data/PR_NUMBER
+                  value: "{{.number}}"
+                - op: replace
+                  path: /data/PR_DATABASE
+                  value: "pr_{{.number}}"
+                - op: replace
+                  path: /data/PR_PREFIX
+                  value: "pr_{{.number}}_"
+                - op: replace
+                  path: /data/PR_APP_HOST
+                  value: "pr-{{.number}}.preview.finaiance.com"
+                - op: replace
+                  path: /data/PR_API_HOST
+                  value: "api-pr-{{.number}}.preview.finaiance.com"
+                - op: replace
+                  path: /data/PR_SUPABASE_HOST
+                  value: "supa-pr-{{.number}}.preview.finaiance.com"
+                - op: replace
+                  path: /data/PR_APP_URL
+                  value: "https://pr-{{.number}}.preview.finaiance.com"
+                - op: replace
+                  path: /data/PR_API_URL
+                  value: "https://api-pr-{{.number}}.preview.finaiance.com"
+                - op: replace
+                  path: /data/PR_SUPABASE_URL
+                  value: "https://supa-pr-{{.number}}.preview.finaiance.com"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: 'preview-pr-{{.number}}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
+          - RespectIgnoreDifferences=true
+        retry:
+          limit: 3
+          backoff:
+            duration: 15s
+            factor: 2
+            maxDuration: 3m
+      ignoreDifferences:
+        - group: external-secrets.io
+          kind: ExternalSecret
+          jqPathExpressions:
+            - .spec.data[].remoteRef.conversionStrategy
+            - .spec.data[].remoteRef.decodingStrategy
+            - .spec.data[].remoteRef.metadataPolicy
