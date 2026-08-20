@@ -17,32 +17,28 @@ resource "aws_ecr_lifecycle_policy" "cleanup_policy" {
   for_each = var.services
   repository = aws_ecr_repository.service[each.value].name
 
-  # Three rules, evaluated in ascending rulePriority. ECR requires the
-  # `tagStatus = "any"` rule to carry the HIGHEST priority number, so the
-  # catch-all stays last.
+  # Two rules, evaluated in ascending rulePriority.
   #
-  # Preview builds (clusters/preview/) push one image per PR revision into
-  # these same repositories. Under the previous single "keep last 20, any tag"
-  # rule a busy week of PRs would silently evict production tags — the first
-  # symptom being an ImagePullBackOff on a rollback. Rules 1 and 2 give
-  # preview images their own bounded budget so they can never do that.
+  # ECR enforces two constraints that shape this: the `tagStatus = "any"` rule
+  # must carry the HIGHEST priority number, and — the one that bit us — every
+  # rule must have a UNIQUE set of tag prefixes. An earlier attempt used two
+  # `pr-` rules (cap by count, then expire by age) and PutLifecyclePolicy
+  # rejected it with "Rules must contain unique sets of tags per storage
+  # class". Terraform cannot catch that; only the API validates the document.
+  #
+  # So preview images get exactly one rule, and it is age-based rather than
+  # count-based: previews live an hour, so a 3-day window is generous, and
+  # bounding by time means a burst of builds cannot leave stale images behind
+  # the way a count cap can when a repository goes quiet.
+  #
+  # The catch-all rises 20 -> 30 because preview images now share these
+  # repositories and would otherwise eat into production's retention. At
+  # roughly $0.10/GB-month that is a couple of dollars; an evicted rollback
+  # target costs considerably more.
   policy = jsonencode({
     rules = [
       {
         rulePriority = 1
-        description  = "Cap preview images at 10 per repository"
-        selection = {
-          tagStatus     = "tagged"
-          tagPrefixList = ["pr-"]
-          countType     = "imageCountMoreThan"
-          countNumber   = 10
-        }
-        action = {
-          type = "expire"
-        }
-      },
-      {
-        rulePriority = 2
         description  = "Expire preview images after 3 days"
         selection = {
           tagStatus     = "tagged"
@@ -56,10 +52,7 @@ resource "aws_ecr_lifecycle_policy" "cleanup_policy" {
         }
       },
       {
-        # Raised 20 -> 30 so production still retains ~20 images once preview
-        # tags are sharing the repository. Storage is $0.10/GB-month; an
-        # unintended eviction of a rollback target is considerably dearer.
-        rulePriority = 3
+        rulePriority = 2
         description  = "Keep only the last 30 images (catch-all)"
         selection = {
           tagStatus   = "any"
