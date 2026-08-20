@@ -95,7 +95,7 @@ spec:
                 - name: TTL_MINUTES
                   value: "60"
                 - name: GITHUB_OWNER
-                  value: FinAIance
+                  value: finaiance
                 - name: GITHUB_TOKEN
                   valueFrom:
                     secretKeyRef:

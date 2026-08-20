@@ -75,7 +75,12 @@ spec:
                   dbslug: meridian
           - pullRequest:
               github:
-                owner: FinAIance
+                # Canonical lowercase org. The repo reports
+                # "this repository moved" from the old FinAIance spelling, and a
+                # generator polling every 60s should not lean on that redirect.
+                # repoURL below deliberately keeps the old casing — ArgoCD's
+                # stored repository credential is registered for that exact URL.
+                owner: finaiance
                 repo: '{{.repo}}'
                 tokenRef:
                   secretName: github-preview-token

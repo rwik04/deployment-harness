@@ -22,7 +22,7 @@
 #     id-token: write
 #   jobs:
 #     preview:
-#       uses: FinAIance/finaiance-iac/.github/workflows/preview.yml@main
+#       uses: finaiance/finaiance-iac/.github/workflows/preview.yml@main
 #       with:
 #         ecr_repository: dash-service     # NOTE: often differs from the repo
 #         build_context: .
