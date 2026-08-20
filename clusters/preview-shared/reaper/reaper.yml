@@ -202,6 +202,18 @@ spec:
                     secretKeyRef:
                       name: supabase-secrets
                       key: POSTGRES_PASSWORD
+                      # OPTIONAL, and this is load-bearing. Without it the
+                      # reaper deadlocks the whole tier: supabase-db cannot
+                      # sync until a node exists, so supabase-secrets does not
+                      # exist, so this container cannot start, so scale-nodes
+                      # below never runs, so no node is ever created. The
+                      # reaper is the thing that breaks that cycle, and it
+                      # cannot depend on the cycle being already broken.
+                      #
+                      # Missing password simply means the connection check
+                      # below fails and the data stage skips itself, which is
+                      # the correct behaviour when the tier is down anyway.
+                      optional: true
                 - name: DATA_TTL_HOURS
                   value: "24"
               command:
