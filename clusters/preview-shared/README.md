@@ -145,11 +145,12 @@ Four more, needed once before previews work end to end:
 
 | What | Where | Why |
 |---|---|---|
-| `github-preview-token` secret (`token` key, PAT with `repo`) | `argocd` **and** `preview-shared` namespaces | the ApplicationSet reads PRs; the reaper removes labels |
-| Annotate `preview-reaper` SA | `terraform output preview_reaper_irsa_role_arn` | lets the reaper scale the node group and nothing else |
-| Set `role-to-assume` in the workflow | `terraform output github_actions_preview_role_arn` | CI pushes preview images without a long-lived key |
+| `GITHUB_PREVIEW_TOKEN` in Infisical (project `argo-cd-mh2-b`, env `prod`) | a PAT with `repo` scope on the eight repositories | ExternalSecrets in `k8s/argocd` and `reaper/` materialise it into both namespaces — no `kubectl create secret`, nothing sensitive in git |
+| ~~Annotate `preview-reaper` SA~~ | already correct in `reaper.yml` | the role name is deterministic (`preview-reaper-<cluster>`), so no output needs copying |
+| ~~Set `role-to-assume` in the workflow~~ | already correct | same — `github-actions-preview` is a fixed name |
 | Confirm the eight GitHub repo names | `k8s/argocd/preview-applicationset.yml` | the matrix `repo` values are as given; correct any that differ from the service name |
 | Allow cross-repo workflow reuse | this repo → Settings → Actions → Access | the eight callers use the reusable workflow here; without it each fails on an opaque 404 |
+| ~~Create a `preview` label per repo~~ | the workflow does it | `gh label create --force` runs before labelling, so a new repository needs no setup |
 
 ## `golden-template/` — the database previews are cloned from
 

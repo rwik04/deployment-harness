@@ -118,6 +118,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Create the label if it is missing, so no repository needs manual
+          # setup before its first preview. --force makes this a no-op when it
+          # already exists, which is what keeps re-runs clean.
+          gh label create preview --repo "$GITHUB_REPOSITORY" \
+             --color 0E8A16 --description "Preview environment is live" --force
           gh pr edit "${{ github.event.pull_request.number }}" \
              --repo "$GITHUB_REPOSITORY" --add-label preview
 

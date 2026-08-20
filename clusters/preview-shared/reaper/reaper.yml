@@ -21,6 +21,32 @@
 # NOTE ON PLACEMENT: this is the one preview workload with NO preview
 # nodeSelector, and that is deliberate — it has to keep running on a production
 # node in order to bring the preview node back.
+# The reaper's half of the GitHub PAT, materialised from Infisical rather than
+# created imperatively. Same key as the ApplicationSet's copy in k8s/argocd —
+# one token, two namespaces, both declared in git.
+#
+# `argocd-secret-store` is a ClusterSecretStore, so it is referenceable from
+# any namespace; there is no need for a preview-scoped store just for this.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: github-preview-token
+  namespace: preview-shared
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: argocd-secret-store
+  target:
+    name: github-preview-token
+    creationPolicy: Owner
+  data:
+    - secretKey: token
+      remoteRef:
+        key: GITHUB_PREVIEW_TOKEN
+
+---
+
 apiVersion: v1
 kind: ServiceAccount
 metadata:

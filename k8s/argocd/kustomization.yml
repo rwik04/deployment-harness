@@ -5,3 +5,4 @@ resources:
   - secret-store.yml
   - applicationset.yml
   - preview-applicationset.yml
+  - preview-token.yml
