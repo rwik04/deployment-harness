@@ -53,6 +53,8 @@ resources:
   - ../../k8s/meridian/api
   # Preview-local.
   - params.yml
+  # One SA replacing the four identically-named copies the bases ship.
+  - bedrock-serviceaccount.yml
   - provision-job.yml
   - ingress.yml
   - quota.yml
@@ -87,6 +89,21 @@ replicas:
     count: 1
 
 patches:
+  # Four bases ship a ServiceAccount called `bedrock-invoker`, one per
+  # namespace. Collapsing eight services into one preview namespace turns those
+  # into one ID and kustomize aborts with "namespace transformation produces ID
+  # conflict". Targeting by kind+name with no namespace deletes all four;
+  # bedrock-serviceaccount.yml puts a single one back.
+  - target:
+      kind: ServiceAccount
+      name: bedrock-invoker
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata:
+        name: bedrock-invoker
+
   # --- Objects a preview must not own -------------------------------------
   # Namespaces: the ApplicationSet sets `destination.namespace` and syncs with
   # CreateNamespace=true. A base Namespace object here would make every open PR
