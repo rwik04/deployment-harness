@@ -51,6 +51,15 @@ resources:
   - ../../k8s/knowledge
   # meridian: api only. Its Postgres is shared, in preview-shared/meridian-db.
   - ../../k8s/meridian/api
+  # Meridian is the one service that keeps its secret-store OUTSIDE its
+  # service directory — every other service has secret-store.yml sitting in
+  # k8s/<svc>/, so `- ../../k8s/<svc>` pulls the ExternalSecret in for free.
+  # Meridian splits api/ and secret-store/ as siblings, so including only
+  # api/ built a Deployment whose `envFrom: meridian-secrets` referenced a
+  # Secret nothing created: CreateContainerConfigError, secret not found.
+  # The delete-patch and secretStoreRef replacement below already existed
+  # and were quietly no-oping against a resource that was never in the build.
+  - ../../k8s/meridian/secret-store
   # Preview-local.
   - params.yml
   # One SA replacing the four identically-named copies the bases ship.
@@ -806,6 +815,29 @@ patches:
 # Fan the six values in preview-params out to every place that needs them.
 # Kustomize cannot concatenate strings, which is why params.yml stores both
 # bare hosts and full URLs rather than deriving one from the other.
+  # --- Mutable per-PR tags need Always ---------------------------------------
+  # The ApplicationSet points the PR's own service at `pr-<n>-<sha>`, and the CI
+  # workflow re-pushes that exact tag whenever a build is re-run for the same
+  # commit — which is precisely what the regenerate flow does. With the default
+  # IfNotPresent, a node that already holds the tag never re-pulls, so the pod
+  # keeps running the superseded layers under a tag that has since moved.
+  #
+  # That is not hypothetical: it is why agents-ui stayed in CrashLoopBackOff with
+  # `exec format error` for an hour after the arm64 rebuild had already landed in
+  # ECR. The registry was right and the node was stale.
+  #
+  # Applied to all eight app deployments rather than just the PR's own, because
+  # which one carries the per-PR image depends on the repo the PR is in. The
+  # upstream-tagged ones lose nothing: Always re-checks the manifest but still
+  # reuses cached layers when the digest has not moved.
+  - target:
+      kind: Deployment
+      name: "agents-backend|agents-ui|dash|deep-research|flash|knowledge|meridian-api|querier"
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: Always
+
 replacements:
   - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_DATABASE }
     targets:
