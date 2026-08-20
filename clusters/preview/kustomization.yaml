@@ -522,6 +522,27 @@ patches:
                   - name: POSTGRES_DB
                     value: PLACEHOLDER_DB
                     valueFrom: null
+                  # Previews sign in with the seeded local account
+                  # (preview-shared/golden-template seeds preview@finaiance.com),
+                  # because the SSO and Google paths both need an IdP to have been
+                  # told this preview's hostname in advance and no IdP has been.
+                  # Staging ships EMAIL_ENABLED=false, so without this override the
+                  # password grant returns 422 email_provider_disabled.
+                  - name: GOTRUE_EXTERNAL_EMAIL_ENABLED
+                    value: "true"
+                    valueFrom: null
+                  # Signup stays OFF. Enabling the email provider without this would
+                  # let anyone who finds a preview URL create their own account; the
+                  # seeded user is inserted directly in SQL and needs no signup path.
+                  - name: GOTRUE_DISABLE_SIGNUP
+                    value: "true"
+                    valueFrom: null
+                  # No SMTP in a preview. The seeded row already carries
+                  # email_confirmed_at, so this only covers anything GoTrue itself
+                  # tries to confirm later.
+                  - name: GOTRUE_MAILER_AUTOCONFIRM
+                    value: "true"
+                    valueFrom: null
   - target:
       kind: Deployment
       name: supabase-rest
@@ -817,6 +838,20 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/env/-
         value: { name: NEXT_PUBLIC_SUPABASE_URL, value: PLACEHOLDER_SUPABASE_URL }
+      # Auto sign-in. The app reads these only when AUTOLOGIN is "true", which is
+      # set here and nowhere else, so production and staging builds never see it.
+      # Credentials are NEXT_PUBLIC_ (they reach the browser) on purpose: the
+      # agreed model is that a preview URL already grants entry, and the account
+      # exists solely inside preview clones of a schema-only template.
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: NEXT_PUBLIC_PREVIEW_AUTOLOGIN, value: "true" }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: NEXT_PUBLIC_PREVIEW_EMAIL, value: "preview@finaiance.com" }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: NEXT_PUBLIC_PREVIEW_PASSWORD, value: "preview-only-2026" }
 
   # GoTrue's redirect target must be the preview's own front end, or every
   # magic-link and OAuth callback lands on production.
