@@ -1,0 +1,31 @@
+# Preview environments for agents_backend.
+#
+# Copy to agents_backend/.github/workflows/preview.yml
+#
+# Deliberately separate from aws-repository.yml: that one builds release images
+# on push to main and commits a tag bump. This one builds throwaway per-PR
+# images and never touches main. Keeping them apart means a broken preview
+# cannot block a release, and vice versa.
+#
+# No `secrets: inherit` — the reusable workflow authenticates to AWS by OIDC
+# and talks to GitHub with the automatic github.token, so it needs no
+# repository secrets. The three permissions below are the whole grant.
+name: preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+permissions:
+  contents: read          # checkout
+  pull-requests: write    # apply the `preview` label, post the comment
+  id-token: write         # OIDC to AWS for the ECR push
+
+jobs:
+  preview:
+    uses: finaiance/finaiance-iac/.github/workflows/preview.yml@main
+    with:
+      # NOTE: often differs from the repository name.
+      ecr_repository: agents-backend
+      build_context: .
+      dockerfile: Dockerfile
