@@ -95,9 +95,16 @@ worth doing once here rather than per-PR:
 
 | Project slug | Used by |
 |---|---|
-| `supabase-vfg-j` | `supabase-db` |
-| `agents-backend-ii-fk` | `qdrant` |
-| `knowledge-w-s-ut` | `typesense` |
+| `supabase-vfg-j` | `supabase-db`, and every preview's gotrue / postgrest / kong |
+| `agents-backend-ii-fk` | `qdrant`, `agents-backend` |
+| `knowledge-w-s-ut` | `typesense`, `knowledge` |
+| `agents-frontend-i3-xq` | `agents-ui` |
+| `dash-xm3-h` | `dash` |
+| `flash-l-lfz` | `flash` |
+| `querier-o7b-c` | `querier` |
+| `deep-research-uih-o` | `deep-research` |
+| `meridian-4-agf` | `meridian-api` |
+| `memgraph`'s project | `memgraph` (slug inherited from `k8s/memgraph/secret-store.yml`) |
 
 Any URL-bearing key must point at preview hostnames, not production ones.
 
