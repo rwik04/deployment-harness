@@ -39,7 +39,7 @@ patches:
         value: preview-typesense-secret-store
       - op: replace
         path: /spec/provider/infisical/secretsScope/environmentSlug
-        value: preview
+        value: staging
   - target:
       kind: ExternalSecret
       name: typesense-external-secret

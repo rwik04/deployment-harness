@@ -89,24 +89,37 @@ Two design details worth not undoing:
 
 ## Prerequisites before first sync
 
-Create a **`preview` environment in each of these Infisical projects** and
-populate it — same manual step the demo cluster needed, and the reason it is
-worth doing once here rather than per-PR:
+**Done.** The existing `staging` environment is used rather than a new
+`preview` one — it was empty in all nine projects and nothing else reads it.
+Each was populated from the environment that project's production store
+currently reads (`dev` for most, `prod` for deep-research and knowledge), then
+the preview-specific hosts were overridden. 326 secrets across nine projects:
 
-| Project slug | Used by |
-|---|---|
-| `supabase-vfg-j` | `supabase-db`, and every preview's gotrue / postgrest / kong |
-| `agents-backend-ii-fk` | `qdrant`, `agents-backend` |
-| `knowledge-w-s-ut` | `typesense`, `knowledge` |
-| `agents-frontend-i3-xq` | `agents-ui` |
-| `dash-xm3-h` | `dash` |
-| `flash-l-lfz` | `flash` |
-| `querier-o7b-c` | `querier` |
-| `deep-research-uih-o` | `deep-research` |
-| `meridian-4-agf` | `meridian-api` |
+| Project slug | Copied from | Used by |
+|---|---|---|
+| `supabase-vfg-j` | `dev` | `supabase-db`, and every preview's gotrue / postgrest / kong |
+| `agents-backend-ii-fk` | `dev` | `qdrant`, `agents-backend` |
+| `knowledge-w-s-ut` | `prod` | `typesense`, `knowledge` |
+| `agents-frontend-i3-xq` | `dev` | `agents-ui` |
+| `dash-xm3-h` | `dev` | `dash` |
+| `flash-l-lfz` | `dev` | `flash` |
+| `querier-o7b-c` | `dev` | `querier` |
+| `deep-research-uih-o` | `prod` | `deep-research` |
+| `meridian-4-agf` | `dev` | `meridian-api` |
 | `memgraph`'s project | `memgraph` (slug inherited from `k8s/memgraph/secret-store.yml`) |
 
-Any URL-bearing key must point at preview hostnames, not production ones.
+**`SMTP_HOST` on agents-backend was set to `smtp-disabled-in-preview`** — a
+name that does not resolve, so preview mail fails closed. That was a deliberate
+default rather than a lookup: left at its production value a preview would send
+genuine email to real people. Change it if you want previews to exercise mail,
+ideally against a catcher. Supabase's is `mail`, which already fails closed.
+
+**Still pointing at production, by choice not oversight:** `LANGFUSE_HOST` /
+`LANGFUSE_BASE_URL` in six projects, and the URLs for the seven services
+previews do not run (toolbox, workspace, modeler, forecastor,
+enterprise-retrieval, the OCR service, sandbox). Leaving them means previews
+call production for those; replacing the namespace with a short name makes them
+fail closed instead.
 
 The `preview` environment's URL-bearing keys must use **short service names**,
 not the namespace-qualified FQDNs production uses. All eight services live in

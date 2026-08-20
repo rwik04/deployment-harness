@@ -38,7 +38,7 @@ patches:
         value: preview-memgraph-secret-store
       - op: replace
         path: /spec/provider/infisical/secretsScope/environmentSlug
-        value: preview
+        value: staging
   - target:
       kind: ExternalSecret
     patch: |-
