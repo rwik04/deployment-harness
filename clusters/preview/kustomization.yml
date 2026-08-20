@@ -616,6 +616,86 @@ patches:
                   - name: AGENTS_BACKEND_URL
                     value: "http://agents-backend-service:8000"
 
+  # --- Per-PR public URLs -------------------------------------------------
+  # Both of these come from Infisical in the bases, which is a single static
+  # environment — so without overriding them here every preview would inherit
+  # PRODUCTION values:
+  #
+  #   CORS_ORIGINS     -> allows only app.finaiance.com, so the preview UI is
+  #                       blocked by the browser and the environment looks
+  #                       broken for a reason nothing in the logs explains.
+  #   API_EXTERNAL_URL -> GoTrue builds its callback and confirmation links
+  #                       from it, so auth flows would leave the preview and
+  #                       land on production.
+  - target:
+      kind: Deployment
+      name: agents-backend
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: agents-backend
+      spec:
+        template:
+          spec:
+            containers:
+              - name: agents-backend
+                env:
+                  - name: CORS_ORIGINS
+                    value: PLACEHOLDER_CORS
+                    valueFrom: null
+  - target:
+      kind: Deployment
+      name: deep-research
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: deep-research
+      spec:
+        template:
+          spec:
+            containers:
+              - name: deep-research
+                env:
+                  - name: CORS_ALLOW_ORIGINS
+                    value: PLACEHOLDER_CORS
+                    valueFrom: null
+  - target:
+      kind: Deployment
+      name: meridian-api
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: meridian-api
+      spec:
+        template:
+          spec:
+            containers:
+              - name: meridian-api
+                env:
+                  - name: CORS_ORIGINS
+                    value: PLACEHOLDER_CORS
+                    valueFrom: null
+  - target:
+      kind: Deployment
+      name: supabase-auth
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: supabase-auth
+      spec:
+        template:
+          spec:
+            containers:
+              - name: gotrue
+                env:
+                  - name: API_EXTERNAL_URL
+                    value: PLACEHOLDER_SUPABASE_URL
+                    valueFrom: null
+
   # agents-ui: see the NEXT_PUBLIC caveat in this directory's README — these
   # take effect only for values the app reads at runtime.
   - target:
@@ -683,6 +763,20 @@ replacements:
         fieldPaths:
           - "spec.template.spec.containers.[name=agents-ui].env.[name=BACKEND_URL].value"
           - "spec.template.spec.containers.[name=agents-ui].env.[name=NEXT_PUBLIC_API_URL].value"
+
+  - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_CORS }
+    targets:
+      - select: { kind: Deployment, name: agents-backend }
+        fieldPaths: ["spec.template.spec.containers.[name=agents-backend].env.[name=CORS_ORIGINS].value"]
+      - select: { kind: Deployment, name: deep-research }
+        fieldPaths: ["spec.template.spec.containers.[name=deep-research].env.[name=CORS_ALLOW_ORIGINS].value"]
+      - select: { kind: Deployment, name: meridian-api }
+        fieldPaths: ["spec.template.spec.containers.[name=meridian-api].env.[name=CORS_ORIGINS].value"]
+
+  - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_SUPABASE_URL }
+    targets:
+      - select: { kind: Deployment, name: supabase-auth }
+        fieldPaths: ["spec.template.spec.containers.[name=gotrue].env.[name=API_EXTERNAL_URL].value"]
 
   - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_APP_URL }
     targets:

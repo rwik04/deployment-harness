@@ -144,6 +144,9 @@ spec:
                 - op: replace
                   path: /data/PR_SUPABASE_URL
                   value: "https://supa-{{.repo}}-{{.number}}.preview.finaiance.com"
+                - op: replace
+                  path: /data/PR_CORS
+                  value: "https://{{.repo}}-{{.number}}.preview.finaiance.com,https://api-{{.repo}}-{{.number}}.preview.finaiance.com"
       destination:
         server: https://kubernetes.default.svc
         namespace: 'preview-{{.repo}}-{{.number}}'

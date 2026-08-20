@@ -24,3 +24,6 @@ data:
   PR_APP_URL: "https://pr-0.preview.finaiance.com"
   PR_API_URL: "https://api-pr-0.preview.finaiance.com"
   PR_SUPABASE_URL: "https://supa-pr-0.preview.finaiance.com"
+  # Browser-facing origins. Not derivable from the others by kustomize (no
+  # string concatenation), so the ApplicationSet supplies it whole.
+  PR_CORS: "https://pr-0.preview.finaiance.com,https://api-pr-0.preview.finaiance.com"
