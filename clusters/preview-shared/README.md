@@ -13,7 +13,7 @@ Nothing here is per-PR. Per-PR isolation happens *inside* these instances:
 | `qdrant` / `typesense` | a collection name prefix |
 | `minio` | a bucket |
 | `redis` | a key prefix (numbered DBs cap at 16) |
-| `memgraph` | **none** — Community has no multi-tenancy, so graph state is shared |
+| `memgraph` / `neo4j` | **none** — both Community, no multi-tenancy, so graph state is shared |
 | `db-meridian` | shared; meridian-api needs a Postgres and a per-PR one would mean a PVC per preview |
 
 ## Why only `supabase-db`, and not the Supabase stack
@@ -40,7 +40,7 @@ the latter blocks on `http://auth:9999/health`, which by design is not here.
   leave five ArgoCD Applications fighting over a single cluster-scoped object.
   The ApplicationSet's `CreateNamespace=true` creates it instead.
 - **`ClusterSecretStore`s are renamed** with a `preview-` prefix, for the same
-  cluster-scoped reason, and repointed at the `preview` Infisical environment.
+  cluster-scoped reason, and repointed at the `staging` Infisical environment.
 - **`wait-for-vector` is removed** from `supabase-db`. It hardcodes
   `vector.supabase.svc.cluster.local`, so from this namespace it would block on
   the *production* log shipper — a hidden dependency on prod for a preview to
@@ -52,8 +52,8 @@ the latter blocks on `http://auth:9999/health`, which by design is not here.
 - **Volumes are test-sized**: 44Gi across the tier, against ~200Gi for the
   equivalent production volumes.
 
-Footprint: **0.73 CPU / 2.6Gi of requests** across eight datastores, leaving
-room for **4 concurrent previews** at 6.4Gi each on one `m7g.2xlarge`.
+Footprint: **0.76 CPU / 3.6Gi of requests** across nine datastores, leaving
+room for **3 concurrent previews** at 6.4Gi each on one `m7g.2xlarge`.
 
 ## `reaper/` — the TTL, and where the cost goes to zero
 
@@ -106,7 +106,7 @@ the preview-specific hosts were overridden. 326 secrets across nine projects:
 | `querier-o7b-c` | `dev` | `querier` |
 | `deep-research-uih-o` | `prod` | `deep-research` |
 | `meridian-4-agf` | `dev` | `meridian-api` |
-| `memgraph`'s project | `memgraph` (slug inherited from `k8s/memgraph/secret-store.yml`) |
+| `knowledge-w-s-ut` | `prod` | also serves `memgraph` |
 
 **`SMTP_HOST` on agents-backend was set to `smtp-disabled-in-preview`** — a
 name that does not resolve, so preview mail fails closed. That was a deliberate
@@ -121,7 +121,7 @@ enterprise-retrieval, the OCR service, sandbox). Leaving them means previews
 call production for those; replacing the namespace with a short name makes them
 fail closed instead.
 
-The `preview` environment's URL-bearing keys must use **short service names**,
+The `staging` environment's URL-bearing keys use **short service names**,
 not the namespace-qualified FQDNs production uses. All eight services live in
 one namespace per preview, so `http://dash-service:8006` resolves to *that*
 preview, while production's `http://dash-service.dash.svc.cluster.local:8006`
