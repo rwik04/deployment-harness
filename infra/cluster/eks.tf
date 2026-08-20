@@ -93,6 +93,68 @@ module "eks" {
       }
     }
 
+    # Per-PR preview environments (see clusters/preview/). Deliberately
+    # different from the two groups above in three ways:
+    #
+    #   * SPOT — previews are disposable by construction, so an interruption
+    #     costs a re-sync rather than data. Two interchangeable ARM types
+    #     (both 8 vCPU / 32 GiB) so a shortage in one pool doesn't strand us.
+    #   * min_size = 0 — the reaper scales this to 0 when no preview is live,
+    #     which is where the cost actually goes to zero. The upstream module
+    #     already sets `ignore_changes = [scaling_config[0].desired_size]`, so
+    #     Terraform will not scale it back up behind the reaper's back.
+    #   * tainted `env=preview:NoSchedule` — preview pods tolerate it, nothing
+    #     else does. Production workloads can never land here, and preview
+    #     workloads can never evict production off the other two nodes.
+    #
+    # Pinned to azs[0] like spot_nodes: gp3 is WaitForFirstConsumer, so the
+    # shared preview tier's PVCs bind to whichever AZ the first node lands in
+    # and are pinned there afterwards. A multi-AZ group would eventually scale
+    # back up in the wrong AZ and leave those pods unschedulable.
+    preview_nodes = {
+      ami_type          = "AL2023_ARM_64_STANDARD"
+      instance_types    = ["m7g.2xlarge", "m6g.2xlarge"]
+      capacity_type     = "SPOT"
+      iam_role_arn      = aws_iam_role.eks_nodes.arn
+      max_pods_per_node = 110
+      disk_size         = 100
+      subnet_ids        = [module.vpc.private_subnets[0]] # azs[0]
+
+      min_size     = 0
+      max_size     = 2
+      desired_size = 0
+
+      labels = {
+        compute_type    = "ec2"
+        "capacity-type" = "spot"
+        workload        = "preview"
+      }
+
+      taints = {
+        preview = {
+          key    = "env"
+          value  = "preview"
+          effect = "NO_SCHEDULE"
+        }
+      }
+
+      attach_cluster_primary_security_group = true
+
+      block_device_mappings = {
+        xvda = {
+          device_name = "/dev/xvda"
+          ebs = {
+            volume_size           = 100
+            volume_type           = "gp3"
+            iops                  = 3000
+            throughput            = 150
+            encrypted             = true
+            delete_on_termination = true
+          }
+        }
+      }
+    }
+
     # gpu_nodes = {
     #   ami_type = "AL2023_x86_64_NVIDIA"
     #   instance_types = ["g6e.xlarge"]

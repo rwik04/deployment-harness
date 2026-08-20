@@ -11,6 +11,24 @@ private_subnet_cidrs = ["10.0.1.0/24", "10.0.2.0/24"]
 
 node_role_name = "eks-nodegroup-role"
 
+# EKS auto-upgraded this control plane to 1.36 out-of-band while both node
+# groups stayed on 1.34. The variable default was still 1.34, so every plan
+# proposed a downgrade — which AWS rejects, failing the whole apply. Pinned
+# here to what is actually live.
+#
+# Node groups follow the cluster version, so applying this rolls both groups'
+# AMIs. EKS supplies the capacity for that itself: the scale-up phase raises
+# the Auto Scaling group's max and desired size PAST max_size (by up to twice
+# the AZ count), and the default update strategy brings a replacement node to
+# Ready before cordoning and draining the old one. Nothing needs pre-surging.
+#
+# What it does cost is downtime for every single-replica StatefulSet on the
+# node being rolled, while its pod moves and its EBS volume detaches and
+# reattaches — 18 PVC-bearing pods on on_demand_nodes, 3 on spot_nodes, none
+# of them protected by a PodDisruptionBudget. Minutes each, not indefinite.
+# Roll it in a watched window, one group at a time.
+kubernetes_version = "1.36"
+
 domain             = "finaiance.com"
 route53_zone_id    = "Z08280801SDZ0R550DC28"
 ingress_group_name = "finaiance-public"
@@ -55,6 +73,18 @@ alb_cert_groups = {
     primary = "models-aws.finaiance.com"
     sans    = ["monitoring.finaiance.com"]
   }
+  # Per-PR preview environments. A single wildcard cert covers every
+  # pr-<n>.preview.finaiance.com host, because preview hostnames are minted at
+  # PR-open time and cannot be enumerated here the way every other bundle is.
+  # Keep this bundle wildcard-ONLY: adding `preview.finaiance.com` as a SAN
+  # makes ACM emit the same validation CNAME twice, and the for_each in
+  # route53_records.aws_route53_record.alb_cert_validation keys on the domain,
+  # so the duplicate would fail the apply with a duplicate-key error.
+  preview = {
+    primary = "*.preview.finaiance.com"
+    sans    = []
+  }
+
   # Legacy `-aws` cert retained for Infisical (which stays on the `-aws`
   # hostname because every ESO ClusterSecretStore.hostAPI points there and
   # Infisical's own SITE_URL/HOST is set to `-aws`). The cert keeps its
@@ -80,6 +110,9 @@ alb_service_hosts = [
   "argocd.finaiance.com",
   "monitoring.finaiance.com",
   "langfuse.finaiance.com",
+  # Wildcard ALIAS: every preview host resolves to the same ALB, which then
+  # routes by Host header using the per-PR ingress the ApplicationSet creates.
+  "*.preview.finaiance.com",
 ]
 
 create_alb_dns_records = true
