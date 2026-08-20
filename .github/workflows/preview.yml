@@ -182,4 +182,20 @@ jobs:
             comes back and images pull. That is the environment costing nothing
             while idle, not a failure.
 
+            **Needs a schema change?** The database starts as a clone of
+            `preview_golden`, which is rebuilt nightly from the infra repo's
+            `main` — so a migration that is merged today, or still sitting in an
+            infra PR, is not in here yet. Add a label naming that branch:
+
+            ```
+            iac:feat/your-infra-branch
+            ```
+
+            The preview then renders from that branch and applies its SQL to
+            `${{ steps.pr.outputs.db }}` before any service starts.
+
+            **Needs another repo's PR?** Label `with:<repo>:<pr-number>` (for
+            example `with:agents_backend:45`) to run that PR's image instead of
+            production's.
+
             **Regenerate:** re-run this workflow, or just re-add the `preview` label.

@@ -233,9 +233,42 @@ spec:
   # latest build, which is the intent. A label naming a PR with no build yet
   # shows as ImagePullBackOff on that one deployment: visible and specific,
   # which beats silently running production's copy.
+  # TESTING AN UNMERGED MIGRATION
+  #
+  # Schema lives in THIS repository, not in the service repositories, so a
+  # feature needing a new table is always two PRs — one in the app repo, one
+  # here. A preview renders from HEAD and its database is cloned from
+  # preview_golden, which is rebuilt nightly from main, so by default an
+  # unmerged migration is invisible to the preview that most needs it.
+  #
+  #   label:  iac:feat/add-widgets
+  #
+  # points this preview's whole Application at that branch. Everything the
+  # overlay renders then comes from it, including the postgres-app-schemas
+  # ConfigMap, and clusters/preview/migration-job.yml applies that branch's SQL
+  # to the PR's database right after the clone.
+  #
+  # A branch name is used rather than a PR number because a targetRevision must
+  # be a git ref, and unlike the `with:` labels there is no image involved to
+  # look up. Naming a branch that does not exist fails the sync with ArgoCD's
+  # own "revision not found", which is specific enough to act on.
+  #
+  # Only the first iac: label is honoured — a second would emit a duplicate
+  # targetRevision key and break the patch, so the loop assigns rather than
+  # appends. trimPrefix rather than splitList: branch names contain slashes and
+  # may contain colons, and splitting on ":" would truncate them.
   templatePatch: |
+    {{- $iac := "" }}
+    {{- range .labels }}
+    {{- if and (hasPrefix "iac:" .) (eq $iac "") }}
+    {{- $iac = trimPrefix "iac:" . }}
+    {{- end }}
+    {{- end }}
     spec:
       source:
+        {{- if $iac }}
+        targetRevision: '{{ $iac }}'
+        {{- end }}
         kustomize:
           images:
             - '548772673111.dkr.ecr.us-east-1.amazonaws.com/{{.ecr}}:pr-{{.number}}-{{.head_sha}}'

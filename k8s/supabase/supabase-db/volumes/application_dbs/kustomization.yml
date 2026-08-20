@@ -1,0 +1,46 @@
+# Generates ONLY the app-schema ConfigMap.
+#
+# It lives here, in the SQL directory itself, for a mechanical reason:
+# kustomize resolves configMapGenerator `files:` against the root of the
+# kustomization being built and rejects anything above it. clusters/preview
+# therefore cannot generate this itself — the SQL is several levels up. Giving
+# the SQL directory its own kustomization makes it a root, so the files are
+# under it and any overlay can pull the ConfigMap in with a single resource
+# entry, without also dragging in the supabase-db StatefulSet, Services and
+# migration Jobs it is normally bundled with.
+#
+# The parent (k8s/supabase/supabase-db/kustomization.yml) lists these same
+# files explicitly rather than including this directory, so it is unaffected.
+#
+# No name-suffix hash: previews reference this ConfigMap from a hook Job that
+# is recreated on every sync anyway, and a stable name avoids leaving an
+# orphaned 350KB ConfigMap behind on each schema edit.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+configMapGenerator:
+  - name: postgres-app-schemas
+    files:
+      - 01-profiles.sql
+      - 02-files.sql
+      - 03-deep_search.sql
+      - 04-dash.sql
+      - 05-flash_ppt.sql
+      - 06-job_queue.sql
+      - 07-querier.sql
+      - 08-workspace_projects.sql
+      - 09-clario.sql
+      - 10-forecastor.sql
+      - 11-modeler.sql
+      - 12-narrator.sql
+      - 13-meridian.sql
+      - 14-agent_tool_permissions.sql
+      - 15-projects.sql
+      - 16-tasks.sql
+      - 17-knowledge.sql
+      - 17-token_usage.sql
+      - 18-connectors.sql
+      - 99-pgrst_reload.sql

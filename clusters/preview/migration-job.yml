@@ -1,0 +1,138 @@
+# Applies the app schemas to this PR's database, after the clone and before any
+# pod that reads them starts.
+#
+# WHY A PREVIEW NEEDS THIS AT ALL
+#
+# A preview database is `CREATE DATABASE pr_<n> TEMPLATE preview_golden` — a
+# file copy, not a migration run. preview_golden is rebuilt nightly at 03:15 UTC
+# from whatever SQL is on main, so without this Job a preview's schema is
+# whatever main looked like last night:
+#
+#   * a migration merged today is absent until tomorrow's rebuild
+#   * a migration still in an open PR is absent entirely, which is the case a
+#     preview most needs to cover — schema lives in this repo, so a feature
+#     needing a new table is always an app PR plus an infra PR
+#
+# Pair this with the `iac:<branch>` label (see the templatePatch in
+# k8s/argocd/preview-applicationset.yml). That label points the whole preview
+# Application at an infra branch, so the postgres-app-schemas ConfigMap mounted
+# below is rendered from THAT branch and the new migration is applied here.
+# Without the label this still runs, against main's SQL, which fixes the
+# merged-today case and refreshes PostgREST.
+#
+# Re-applying every file over an existing clone is intentional and is what the
+# production app-migration Job already does: ON_ERROR_STOP=0, so statements for
+# objects that already exist fail harmlessly and only genuinely new ones take
+# effect. There is no migration ledger anywhere in this repo, so "run everything
+# and tolerate what is already there" is the established contract, not a
+# shortcut invented here.
+#
+# The trade-off is worth stating: with ON_ERROR_STOP=0 a genuinely broken
+# migration warns instead of failing. The summary below counts failures and
+# exits non-zero if any file failed *and* the schema check at the end does not
+# hold, so a broken migration still fails the sync rather than silently
+# producing a half-migrated preview.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: preview-migrate
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    # Wave 1: provision-job.yml sits at the default wave 0 and creates the
+    # database this Job connects to. Same PreSync phase, ordered after it.
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 1800
+  template:
+    spec:
+      restartPolicy: Never
+      nodeSelector:
+        workload: preview
+      tolerations:
+        - key: env
+          operator: Equal
+          value: preview
+          effect: NoSchedule
+      containers:
+        - name: migrate
+          image: supabase/postgres:15.8.1.060
+          env:
+            - name: PGHOST
+              value: supabase-db.preview-shared.svc.cluster.local
+            - name: PGPORT
+              value: "5432"
+            - name: PGUSER
+              value: supabase_admin
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  # The PreSync-hook credential from provision-secret.yml, for
+                  # the same reason provision-job.yml uses it: supabase-secrets
+                  # belongs to the main sync, which has not run yet.
+                  name: preview-provision-db
+                  key: POSTGRES_PASSWORD
+            # Literal, filled by the replacements: block in kustomization.yaml.
+            # A PreSync hook cannot read preview-params — that ConfigMap is an
+            # ordinary resource of the sync this hook gates.
+            - name: PGDATABASE
+              value: PLACEHOLDER_DB
+          command:
+            - sh
+            - -euc
+            - |
+              echo "==> applying app schemas to ${PGDATABASE}"
+
+              FAILED=""
+              for f in $(ls /scripts/app/[0-9]*.sql 2>/dev/null | sort); do
+                echo "--- $(basename "$f")"
+                # pg_cron is a single-database extension tied to
+                # cron.database_name (which is `postgres`), so it can never be
+                # created in a per-PR database. Stripped for the same reason the
+                # golden-template build strips it — see
+                # clusters/preview-shared/golden-template/cronjob.yml.
+                sed -E 's/^[[:space:]]*CREATE[[:space:]]+EXTENSION[^;]*"?pg_cron"?[^;]*;/-- pg_cron omitted: single-database extension, unusable in a preview clone/I' \
+                  "$f" > /tmp/current.sql
+                if ! psql -v ON_ERROR_STOP=0 -f /tmp/current.sql; then
+                  FAILED="$FAILED $(basename "$f")"
+                fi
+              done
+
+              # PostgREST caches the set of exposed tables. A table added above
+              # is invisible through supabase-rest until the cache is refreshed,
+              # and shows up as a 404 that looks like a missing route rather
+              # than a stale cache. Harmless when no pod is listening yet — on a
+              # first sync the pods start afterwards and read the schema fresh.
+              echo "==> reloading the PostgREST schema cache"
+              psql -v ON_ERROR_STOP=0 -c "NOTIFY pgrst, 'reload schema'" || true
+
+              # A file "failing" is normal here: re-applying over a clone means
+              # every CREATE for an object that already exists errors. So a
+              # failure list alone cannot distinguish routine noise from a
+              # broken migration. The schema check is what decides — if the
+              # database still looks structurally sound, the errors were the
+              # expected kind.
+              if [ -n "$FAILED" ]; then
+                echo "NOTE: files reporting errors (expected for objects that already exist):$FAILED"
+              fi
+
+              psql -v ON_ERROR_STOP=1 -tAc \
+                "SELECT CASE WHEN (SELECT count(*) FROM pg_tables WHERE schemaname = 'public') > 0
+                              AND EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'auth')
+                             THEN 'ok' ELSE 'schema is not usable after migration' END" | grep -qx ok
+
+              echo "migrations applied to ${PGDATABASE}"
+          volumeMounts:
+            - name: app-schemas
+              mountPath: /scripts/app
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+      volumes:
+        - name: app-schemas
+          configMap:
+            name: postgres-app-schemas

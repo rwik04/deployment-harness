@@ -66,6 +66,14 @@ resources:
   - bedrock-serviceaccount.yml
   - provision-job.yml
   - provision-secret.yml
+  - migration-job.yml
+  # The app-schema SQL, as a ConfigMap. Pulled from the SQL directory's own
+  # kustomization rather than from k8s/supabase/supabase-db, so a preview gets
+  # the schemas WITHOUT the StatefulSet, Services and migration Jobs that
+  # directory also carries. When a PR nominates an infra branch with the
+  # `iac:<branch>` label, this renders from that branch, which is what makes an
+  # unmerged migration testable in a preview.
+  - ../../k8s/supabase/supabase-db/volumes/application_dbs
   - ingress.yml
   - quota.yml
 
@@ -899,6 +907,24 @@ patches:
         path: /spec/template/spec/containers/0/imagePullPolicy
         value: Always
 
+  # The schema ConfigMap is ~342KB, and previews apply client-side (see the
+  # ApplicationSet for why ServerSideApply is off for them). Client-side apply
+  # stores the whole object in a last-applied-configuration annotation, which is
+  # capped at 262144 bytes, so this one resource would be rejected outright.
+  #
+  # ArgoCD takes sync options per resource, so this ConfigMap alone applies
+  # server-side while every Deployment keeps the client-side path that avoids the
+  # 1.36 structured-merge diff bug. Safe to scope it this way: that bug is about
+  # a Deployment status field, and a ConfigMap has no status.
+  - target:
+      kind: ConfigMap
+      name: postgres-app-schemas
+    patch: |-
+      - op: add
+        path: /metadata/annotations
+        value:
+          argocd.argoproj.io/sync-options: ServerSideApply=true
+
 replacements:
   - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_DATABASE }
     targets:
@@ -919,6 +945,8 @@ replacements:
     targets:
       - select: { kind: Job, name: preview-provision }
         fieldPaths: ["spec.template.spec.containers.[name=provision].env.[name=PR_DATABASE].value"]
+      - select: { kind: Job, name: preview-migrate }
+        fieldPaths: ["spec.template.spec.containers.[name=migrate].env.[name=PGDATABASE].value"]
 
   - source: { kind: ConfigMap, name: preview-params, fieldPath: data.PR_PREFIX }
     targets:
