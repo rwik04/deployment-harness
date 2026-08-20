@@ -15,6 +15,10 @@ metadata:
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
 spec:
   backoffLimit: 3
+  # Bounded so a hook that can never succeed fails visibly instead of holding
+  # the preview node up indefinitely — the reaper keeps the node alive while
+  # any preview Application is live.
+  activeDeadlineSeconds: 1800
   template:
     spec:
       restartPolicy: Never
@@ -25,6 +29,26 @@ spec:
           operator: Equal
           value: preview
           effect: NoSchedule
+      initContainers:
+        # The cold-start path: when the reaper has scaled the node group to
+        # zero, labelling a PR brings it back, but Postgres is still starting
+        # for a few minutes after this pod schedules. Without this wait, psql
+        # fails immediately, burns the Job's backoffLimit in about a minute and
+        # the whole sync fails — so the FIRST preview after an idle period
+        # would reliably break.
+        #
+        # Waiting here rather than raising backoffLimit keeps the failure modes
+        # honest: a slow datastore is not a failed provision, and a genuinely
+        # broken one still fails at activeDeadlineSeconds.
+        - name: wait-for-db
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - |
+              echo "waiting for the shared preview Postgres (cold start can take a few minutes)"
+              until nc -z supabase-db.preview-shared.svc.cluster.local 5432; do sleep 5; done
+              echo "shared Postgres is accepting connections"
       containers:
         - name: provision
           image: supabase/postgres:15.8.1.060
