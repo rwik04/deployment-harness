@@ -1,0 +1,50 @@
+# ClickHouse for the shared preview tier. Per-PR isolation is a separate
+# DATABASE inside this one instance (created by the Phase 3 PreSync hook),
+# not a separate instance per PR.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: preview-shared
+
+resources:
+  - ../../../k8s/clickhouse
+
+components:
+  - ../components/preview-placement
+
+patches:
+  # Every base ships its own Namespace, and the transformer above renames all
+  # of them to `preview-shared` — which would leave five ArgoCD Applications
+  # fighting to own one cluster-scoped object. The ApplicationSet's
+  # CreateNamespace=true creates it instead, owned by no single Application.
+  - target:
+      kind: Namespace
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: clickhouse
+  # No public surface for the preview tier — previews reach ClickHouse over
+  # cluster DNS. Dropping the ingress also keeps preview hostnames out of the
+  # production ALB's finite rule budget.
+  - target:
+      kind: Ingress
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: clickhouse-ingress-alb
+
+  # Test-sized volumes. Production is 10Gi data + 5Gi logs.
+  - target:
+      kind: StatefulSet
+      name: clickhouse
+    patch: |-
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+        value: 5Gi
+      - op: replace
+        path: /spec/volumeClaimTemplates/1/spec/resources/requests/storage
+        value: 2Gi

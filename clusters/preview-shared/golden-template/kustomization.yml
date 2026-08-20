@@ -1,0 +1,12 @@
+# The golden-template builder.
+#
+# Lives in the shared tier because it operates on that tier's Postgres, but is
+# kept as its own Application so a failed nightly build shows up as one red
+# Application rather than as drift on the datastores themselves.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: preview-shared
+
+resources:
+  - cronjob.yml

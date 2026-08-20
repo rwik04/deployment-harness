@@ -1,0 +1,55 @@
+# Qdrant for the shared preview tier. Per-PR isolation is a collection name
+# prefix (pr_<n>_), applied by the preview app's env overrides — Qdrant has no
+# database concept, and one instance per PR would be wasteful.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: preview-shared
+
+resources:
+  - ../../../k8s/qdrant
+
+components:
+  - ../components/preview-placement
+
+patches:
+  # Every base ships its own Namespace, and the transformer above renames all
+  # of them to `preview-shared` — which would leave five ArgoCD Applications
+  # fighting to own one cluster-scoped object. The ApplicationSet's
+  # CreateNamespace=true creates it instead, owned by no single Application.
+  - target:
+      kind: Namespace
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: qdrant
+  # ClusterSecretStore is cluster-scoped: reusing the production name here
+  # would mean two ArgoCD Applications fighting over one object. Rename it and
+  # repoint the ExternalSecret that consumes it.
+  - target:
+      kind: ClusterSecretStore
+      name: qdrant-secret-store
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: preview-qdrant-secret-store
+      - op: replace
+        path: /spec/provider/infisical/secretsScope/environmentSlug
+        value: preview
+  - target:
+      kind: ExternalSecret
+      name: qdrant-external-secret
+    patch: |-
+      - op: replace
+        path: /spec/secretStoreRef/name
+        value: preview-qdrant-secret-store
+
+  - target:
+      kind: StatefulSet
+      name: qdrant
+    patch: |-
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+        value: 5Gi

@@ -1,0 +1,8 @@
+# Cluster-scoped secret stores shared by every per-PR preview. Kept in the
+# shared tier, and out of clusters/preview/, so exactly one Application owns
+# them no matter how many PRs are open.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - secret-stores.yml

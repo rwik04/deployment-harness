@@ -1,0 +1,272 @@
+# Nightly rebuild of `preview_golden` — the database every per-PR preview is
+# cloned from.
+#
+# WHY THIS IS NOT JUST `CREATE DATABASE ... TEMPLATE postgres`
+#
+# Two facts about this Postgres server rule out the obvious approach:
+#
+#   1. `template1` is bare — `public` and `plpgsql`, nothing else. A plain
+#      `CREATE DATABASE` therefore inherits none of the Supabase objects (no
+#      `auth` schema, no `extensions`, no `vault`), and the app schemas declare
+#      foreign keys into `auth.users`. A preview database cannot be built from
+#      scratch by SQL alone.
+#
+#   2. The initialised `postgres` database can never serve as a TEMPLATE.
+#      Postgres refuses to clone a database that has any session attached, and
+#      `postgres` permanently carries background workers — the pg_cron launcher
+#      (cron.database_name = postgres), the pg_net worker and the TimescaleDB
+#      scheduler. Terminating them does not help; they reconnect.
+#
+# The way out is `datallowconn = false`, which is exactly how `template0` stays
+# permanently cloneable: with connections disallowed no background worker can
+# attach and no human can wander in, so the database is always in a consistent
+# state to copy. `preview_golden` is frozen that way at the end of every build,
+# which is what makes Phase 4's per-PR
+# `CREATE DATABASE pr_<n> TEMPLATE preview_golden` a reliable one-second call.
+#
+# `postgres` is treated as a read-only reference and is never migrated by this
+# job. That is what lets every build start from an identical base and run the
+# migrations with ON_ERROR_STOP=1.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: preview-golden-template
+  namespace: preview-shared
+spec:
+  # 03:15 UTC — after the day's merges, before anyone starts opening PRs.
+  schedule: "15 3 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  startingDeadlineSeconds: 3600
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      # The reaper treats an active Job in this namespace as "keep the node
+      # up". Without a deadline, a build whose pod never schedules would hold
+      # the node — and the bill — open indefinitely.
+      activeDeadlineSeconds: 3600
+      template:
+        spec:
+          restartPolicy: Never
+          nodeSelector:
+            workload: preview
+          tolerations:
+            - key: env
+              operator: Equal
+              value: preview
+              effect: NoSchedule
+
+          initContainers:
+            - name: wait-for-db
+              image: busybox:1.36
+              command:
+                - sh
+                - -c
+                - "until nc -z supabase-db 5432; do echo waiting for supabase-db; sleep 3; done"
+
+            # ---------------------------------------------------------------
+            # Stage 1 — clone the pristine structure into a fresh build DB.
+            # ---------------------------------------------------------------
+            - name: seed-build-db
+              image: supabase/postgres:15.8.1.060
+              env: &pgenv
+                - name: PGHOST
+                  value: supabase-db
+                - name: PGPORT
+                  value: "5432"
+                - name: PGUSER
+                  value: supabase_admin
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: supabase-secrets
+                      key: POSTGRES_PASSWORD
+                - name: POSTGRES_USER
+                  value: supabase_admin
+                - name: POSTGRES_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: supabase-secrets
+                      key: POSTGRES_PASSWORD
+                - name: JWT_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      name: supabase-secrets
+                      key: JWT_SECRET
+                - name: JWT_EXP
+                  value: "3600"
+              command:
+                - sh
+                - -euc
+                - |
+                  # Serialise against Phase 4's per-PR clones. Without this, a
+                  # clone racing the swap below fails with "source database is
+                  # being accessed by other users". Advisory, released with the
+                  # session — so a crashed build cannot wedge preview creation.
+                  psql -d _supabase -v ON_ERROR_STOP=1 \
+                       -c "SELECT pg_advisory_lock(8145121)" >/dev/null
+
+                  echo "==> dumping pristine structure from the postgres reference"
+                  pg_dump --schema-only --quote-all-identifiers -d postgres > /work/reference.sql
+                  wc -l /work/reference.sql
+
+                  echo "==> recreating the build database"
+                  psql -d _supabase -v ON_ERROR_STOP=1 \
+                       -c "DROP DATABASE IF EXISTS preview_golden_build"
+                  psql -d _supabase -v ON_ERROR_STOP=1 \
+                       -c "CREATE DATABASE preview_golden_build"
+
+                  # ON_ERROR_STOP=0 for THIS step only: a schema-only dump of a
+                  # Supabase database replays CREATE EXTENSION and GRANT
+                  # statements for objects the image already ships, which error
+                  # harmlessly. The explicit check below is what decides whether
+                  # the restore actually worked; every later stage uses =1.
+                  echo "==> restoring structure"
+                  psql -d preview_golden_build -v ON_ERROR_STOP=0 \
+                       -f /work/reference.sql >/dev/null 2>&1 || true
+
+                  echo "==> verifying the restore produced a usable base"
+                  psql -d preview_golden_build -v ON_ERROR_STOP=1 -tAc \
+                    "SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'auth')
+                                  AND EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'extensions')
+                                 THEN 'ok' ELSE 'incomplete' END" | grep -qx ok
+                  echo "structure restored"
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+
+            # ---------------------------------------------------------------
+            # Stage 2 — GoTrue as a native sidecar (restartPolicy: Always).
+            #
+            # GoTrue owns the `auth` schema migrations and is a long-running
+            # server, so it cannot be a plain initContainer — it never exits.
+            # As a sidecar it starts here, migrates `auth` inside the build
+            # database, stays up while the main container works, and is torn
+            # down automatically when that container finishes. Sidecar
+            # semantics are stable from k8s 1.29; this cluster runs 1.36.
+            # ---------------------------------------------------------------
+            - name: gotrue
+              image: supabase/gotrue:v2.177.0
+              restartPolicy: Always
+              env:
+                - name: GOTRUE_API_HOST
+                  value: "0.0.0.0"
+                - name: GOTRUE_API_PORT
+                  value: "9999"
+                # Never serves a request — it exists only to run migrations —
+                # so these two are placeholders that satisfy GoTrue's startup
+                # validation rather than real endpoints.
+                - name: API_EXTERNAL_URL
+                  value: "http://localhost:9999"
+                - name: GOTRUE_SITE_URL
+                  value: "http://localhost:3000"
+                - name: GOTRUE_DB_DRIVER
+                  value: postgres
+                - name: POSTGRES_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: supabase-secrets
+                      key: POSTGRES_PASSWORD
+                - name: GOTRUE_DB_DATABASE_URL
+                  value: "postgres://supabase_auth_admin:$(POSTGRES_PASSWORD)@supabase-db:5432/preview_golden_build"
+                - name: GOTRUE_JWT_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      name: supabase-secrets
+                      key: JWT_SECRET
+                - name: GOTRUE_JWT_AUD
+                  value: authenticated
+                - name: GOTRUE_JWT_DEFAULT_GROUP_NAME
+                  value: authenticated
+                - name: GOTRUE_JWT_ADMIN_ROLES
+                  value: service_role
+                - name: GOTRUE_JWT_EXP
+                  value: "3600"
+              startupProbe:
+                httpGet:
+                  path: /health
+                  port: 9999
+                periodSeconds: 3
+                failureThreshold: 40
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  memory: 512Mi
+
+          # -----------------------------------------------------------------
+          # Stage 3 — app schemas, verify, freeze, swap.
+          # -----------------------------------------------------------------
+          containers:
+            - name: finalize
+              image: supabase/postgres:15.8.1.060
+              env: *pgenv
+              command:
+                - sh
+                - -euc
+                - |
+                  echo "==> waiting for GoTrue to finish migrating auth"
+                  until wget -qO- http://localhost:9999/health >/dev/null 2>&1; do sleep 2; done
+                  echo "auth tables: $(psql -d preview_golden_build -v ON_ERROR_STOP=1 -tAc \
+                    "SELECT count(*) FROM pg_tables WHERE schemaname = 'auth'")"
+
+                  # ON_ERROR_STOP=1, unlike the in-cluster migration Jobs which
+                  # use 0 and only warn. Tolerating errors is defensible when
+                  # re-running against a live database; here it would bake a
+                  # subtly broken schema into every preview cloned tonight, and
+                  # surface days later as a confusing app bug rather than as a
+                  # red CronJob. Same discovery order as supabase-app-migration.
+                  echo "==> applying app schemas"
+                  for f in $(ls /scripts/app/[0-9]*.sql | sort); do
+                    echo "--- $f"
+                    psql -d preview_golden_build -v ON_ERROR_STOP=1 -f "$f"
+                  done
+
+                  echo "==> verifying the template is actually usable"
+                  psql -d preview_golden_build -v ON_ERROR_STOP=1 -tAc \
+                    "SELECT CASE WHEN count(*) > 0 THEN 'ok' ELSE 'no app tables' END
+                       FROM pg_tables WHERE schemaname = 'public'" | grep -qx ok
+                  psql -d preview_golden_build -v ON_ERROR_STOP=1 -tAc \
+                    "SELECT CASE WHEN EXISTS (
+                              SELECT 1 FROM information_schema.table_constraints
+                               WHERE constraint_type = 'FOREIGN KEY' AND constraint_schema = 'public')
+                                 THEN 'ok' ELSE 'no FKs — auth wiring likely broken' END" | grep -qx ok
+
+                  # Freeze BEFORE evicting: doing it the other way round leaves
+                  # a window in which a client reconnects between the terminate
+                  # and the freeze, and the rename then fails.
+                  echo "==> freezing and swapping"
+                  psql -d _supabase -v ON_ERROR_STOP=1 \
+                       -c "ALTER DATABASE preview_golden_build ALLOW_CONNECTIONS false"
+                  psql -d _supabase -v ON_ERROR_STOP=1 \
+                       -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+                            WHERE datname = 'preview_golden_build' AND pid <> pg_backend_pid()" >/dev/null
+                  psql -d _supabase -v ON_ERROR_STOP=1 \
+                       -c "DROP DATABASE IF EXISTS preview_golden"
+                  psql -d _supabase -v ON_ERROR_STOP=1 \
+                       -c "ALTER DATABASE preview_golden_build RENAME TO preview_golden"
+
+                  psql -d _supabase -v ON_ERROR_STOP=1 -tAc \
+                    "SELECT 'preview_golden allowconn=' || datallowconn
+                       FROM pg_database WHERE datname = 'preview_golden'"
+                  echo "preview_golden rebuilt and frozen"
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+                - name: app-schemas
+                  mountPath: /scripts/app
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  memory: 1Gi
+
+          volumes:
+            - name: work
+              emptyDir: {}
+            - name: app-schemas
+              configMap:
+                name: postgres-app-schemas
